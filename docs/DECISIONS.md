@@ -1121,3 +1121,38 @@ client records. An employee who leaves must hand their trees over first; nothing
 them, and an administrator role would be the next step if that proves fragile. The review
 workflow's API is live and unreachable from the UI. Search is over what the dashboard already
 loads; searching for a person across trees would need a server endpoint.
+
+## 047 — The printed chart: a larger mark, ages, photos, and no "Self"
+
+**Context.** The owner reviewed the exported PDF as the thing ATS hands a client (2026-12-03) and
+asked for four changes. The ATS tree behind the chart was too small. The focus person's card
+read "Self", which is the kinship calculator's honest answer and an odd word on a client's
+chart. Cards printed a year of birth where the screen shows an age (ADR 043 had chosen years on
+paper because an age goes stale). And a person's photo, which the screen card already shows,
+was neither easy to add nor printed at all.
+
+**Decision.**
+- *The mark fills the page.* It is drawn as large as fits without cropping — 94% of the page's
+  width or of everything above the footer rule, whichever runs out first — and now sits behind
+  the title too. It is fetched from a separate 2,560-pixel file (`ats-mark-print.png`) rather
+  than the 512-pixel one the app chrome uses. ATS's supplied artwork is 1,024 pixels wide, so
+  the print file is that artwork enlarged with a Lanczos filter; a vector original would be
+  better and drops straight into `buildBrandAssets.mjs`.
+- *"Self" is never displayed.* The calculator still returns it (the label is part of its tested
+  contract, and "married-in" detection reads the category); one helper, `relationLabel`, turns it
+  into nothing wherever a relationship is shown or exported. The panel says "Focus of this tree".
+- *Exports show ages*, superseding that part of ADR 043: a living person's age and a lifespan for
+  the dead, exactly as the screen card (ADR 032). The footer's export date says when the ages
+  were true. The side panel's subtitle follows suit; full dates stay in its list of facts.
+- *Photos are on the chart.* Every exported card has a round picture at its left: the person's
+  photo, greyed for someone who has died, or their initials on a tint of their colour, as on
+  screen. Photos are fetched at export, reduced to 176 pixels, and embedded. The name takes a
+  second line, or smaller type for one long word, rather than being cut to make room. The photo
+  control also appears in the person's panel, beside the name, not only on the edit screen.
+
+**Consequences.** An exported chart is dated by its ages: one printed in March is wrong by the
+next birthday, which the owner accepts. A tree with many photos makes a larger SVG and a slower
+export (sixty photos add about half a megabyte before rasterising); a photo that fails to load
+falls back to initials rather than failing the export. The print mark is an 800 KB file fetched
+only when someone exports. On a very wide tree the mark is limited by the page's height, so it
+covers the middle of the chart, not its whole width.

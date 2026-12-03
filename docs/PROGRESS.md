@@ -4,13 +4,13 @@ Milestones are defined in `docs/SPEC.md` §10. Update at every checkpoint.
 
 ## In progress
 
-Nothing is in progress. M15 closed the launch (domain, email, production mode, off-site backup)
+Nothing is in progress. M16 reworked the printed chart to the owner's review (ADR 047). M15 closed the launch (domain, email, production mode, off-site backup)
 and turned the product towards the people who actually use it: ATS staff (ADR 046). Candidates
 for the next milestone, in the order they would pay off:
 
-- The exported PDF, looked at by the owner as a client deliverable: a cover sheet (client family,
-  date, prepared by) is the likely ask. It is the product's real output and nobody has reviewed
-  it with that eye.
+- A vector (SVG or PDF) original of the ATS tree from ATS, so the page-filling watermark is not
+  an enlargement of a 1,024-pixel PNG; and a cover sheet for the PDF (client family, date,
+  prepared by) if the owner wants one.
 - Finding a person across trees ("which family is Priya Nair in?"): needs a server search
   endpoint; the dashboard search only covers tree name, description and owner.
 - An administrator who can reassign a departed employee's trees, if handing over by hand proves
@@ -40,6 +40,12 @@ Two things a future session should know about that path:
   doesn't have, so production serving is proven through the app rather than a live process.
 
 ## Done
+
+- **M16 — The chart a client receives (2026-12-03).** From the owner's review of the PDF
+  (ADR 047): the ATS mark fills the page from a high-resolution print file, "Self" is never
+  displayed (`relationLabel`), exports show ages as the screen does, and every exported card
+  carries the person's photo or initials, with long names wrapped rather than cut. The photo
+  control is in the person's panel beside the name.
 
 - **M15 — Launch, and a staff product (2026-12-02).** Live at https://ats.myloving.family in
   production mode: custom domain, Resend email, uploads on a persistent disk written whole
