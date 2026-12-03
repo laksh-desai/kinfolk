@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { deriveKey, signToken, verifyToken } from '../crypto';
 import { assertSafeKey, type ObjectStorage, type StoredObject, type UploadTarget } from './storage';
@@ -121,6 +121,50 @@ export class FsStorage implements ObjectStorage {
     const contentType = (JSON.parse(meta) as { contentType?: unknown }).contentType;
     if (typeof contentType !== 'string') throw new Error(`Stored object ${key} has no content type.`);
     return { body, contentType };
+  }
+
+  /**
+   * Every finished file under the root, as `/`-separated paths in a stable order, for the
+   * backup. A write still in progress (its temporary name) is not a file yet.
+   */
+  async listFiles(): Promise<Array<{ path: string; bytes: number }>> {
+    let entries;
+    try {
+      entries = await readdir(this.root, { recursive: true, withFileTypes: true });
+    } catch (error) {
+      if (isMissing(error)) return [];
+      throw error;
+    }
+    const files: Array<{ path: string; bytes: number }> = [];
+    for (const entry of entries) {
+      if (!entry.isFile() || entry.name.endsWith('.tmp') || entry.name.startsWith('.write-check-')) continue;
+      const absolute = path.join(entry.parentPath, entry.name);
+      try {
+        const { size } = await stat(absolute);
+        files.push({ path: path.relative(this.root, absolute).split(path.sep).join('/'), bytes: size });
+      } catch (error) {
+        // Removed between the listing and the look: not there, so not listed.
+        if (!isMissing(error)) throw error;
+      }
+    }
+    return files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  }
+
+  /** One file exactly as it lies on disk, body or description, for the backup. Null if absent. */
+  async readStoredFile(relativePath: string): Promise<Buffer | null> {
+    let file: string;
+    try {
+      file = this.filePath(relativePath);
+    } catch {
+      return null;
+    }
+    try {
+      return await readFile(file);
+    } catch (error) {
+      const code = error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined;
+      if (code === 'ENOENT' || code === 'EISDIR' || code === 'ENOTDIR') return null;
+      throw error;
+    }
   }
 
   async delete(key: string): Promise<void> {

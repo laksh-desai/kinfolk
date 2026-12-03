@@ -106,6 +106,13 @@ const envSchema = z
      */
     RECORDS_PASSPHRASE: optionalString,
     /**
+     * The key to the backup routes, which hand every stored upload to the off-site backup job
+     * (ADR 045). Unset, those routes do not exist. Long, because it is the only thing guarding them.
+     */
+    BACKUP_TOKEN: optionalString.refine((value) => value === undefined || value.length >= 32, {
+      message: 'must be at least 32 characters',
+    }),
+    /**
      * Addresses and @domains that may create an account. Empty means anyone, which is right for
      * the real product and wrong for a preview on a URL that has been sent to a client.
      */

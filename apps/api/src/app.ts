@@ -10,6 +10,7 @@ import { redactUrl } from './lib/logging';
 import { accountRoutes } from './modules/account/accountRoutes';
 import { registerAuthContext } from './modules/auth/authenticate';
 import { authRoutes, type AuthRateLimits } from './modules/auth/authRoutes';
+import { backupRoutes } from './modules/backup/backupRoutes';
 import { avatarAuthorizer, fileRoutes } from './modules/files/fileRoutes';
 import { accessRoutes, type InviteRateLimits } from './modules/access/accessRoutes';
 import { eventRoutes } from './modules/events/eventRoutes';
@@ -152,6 +153,7 @@ export async function buildApp(deps: AppDeps, options: BuildAppOptions = {}): Pr
   await app.register(reviewRoutes, { deps, rateLimit: inviteRateLimit });
   await app.register(eventRoutes, { deps });
   await app.register(fileRoutes, { deps, authorizers: { 'avatars/': avatarAuthorizer, 'trees/': treeFileAuthorizer(deps) } });
+  await app.register(backupRoutes, { deps });
   if (options.webDist) appHtml = await webRoutes(app, { root: options.webDist });
 
   return app;

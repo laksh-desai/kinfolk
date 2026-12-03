@@ -39,6 +39,8 @@ export interface TestContext {
   env: Env;
   mailer: FileMailer;
   storage: FsStorage;
+  /** The folder `storage` writes to, for tests that need to look at the disk itself. */
+  storageRoot: string;
   client: () => TestClient;
   /** Freezes deps.now() for expiry tests; null restores the real clock. */
   setNow: (value: Date | null) => void;
@@ -83,6 +85,7 @@ export async function createTestContext(
     env,
     mailer,
     storage,
+    storageRoot: path.join(scratch, 'storage'),
     client: () => new TestClient(app),
     setNow: (value) => {
       clock = value;
