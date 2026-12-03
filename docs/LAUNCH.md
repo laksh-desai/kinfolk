@@ -9,17 +9,18 @@ Oregon, paid plan, database `kinfolk-preview-db` (paid). Repository `laksh-desai
 branch `main`. `docs/DEPLOY.md` explains how the deployment is put together; this file is only the
 list of what remains.
 
-State on 2026-11-25:
+State on 2026-12-02:
 - `main` is pushed and Render is serving commit `e15b50d` (M12–M14: the photo-upload fix, CI, the
   bundle budget, search, the printable PDF, …). The first push failed to build because
   `@fastify/compress` was locked but missing from `apps/api/package.json`; `1751777` fixed it.
-- Render environment has `WEB_URL`, `API_URL` (both the onrender URL), `RECORDS_PASSPHRASE`
+- The site is live at **https://ats.myloving.family** (steps 4 and 6 done on 2026-12-02).
+- Render environment has `WEB_URL=https://ats.myloving.family`, `API_URL` (still the onrender URL), `RECORDS_PASSPHRASE`
   (equal to the demo password — must change), `SEED_EMAIL`, `SEED_PASSWORD`, `ALLOW_DEV_ADAPTERS=true`,
   `LOCAL_STORAGE_DIR=/var/data/storage` and `LOCAL_STORAGE_PERSISTENT=true` on a 1 GB disk, no `S3_*`, no `SMTP_URL`/`MAIL_FROM`, no `SIGNUP_ALLOWLIST` (anyone may sign up — intended).
 - CI is green on `main` and Render deploys only after checks pass (set 2026-11-25). Step 1 is done.
-- A stale, never-verified custom domain `ats.myloving.family` (added 2026-09-21; that domain is not
-  in ATS's Spaceship account) is still listed on the service. Delete it in step 4 before adding the
-  real one: Settings → Custom Domains → ⋯ → Delete.
+- DNS for `myloving.family` is at Spaceship (Spaceship nameservers). The domain also carries
+  Microsoft 365 mail (root `MX`, SPF `TXT`, `autodiscover`) and a separate site on `dev`: leave
+  those records alone.
 
 ---
 
@@ -70,6 +71,11 @@ The disk can be enlarged later, never shrunk. Render snapshots it daily.
 
 ## 4. The domain
 
+**Done on 2026-12-02.** `ats.myloving.family` is a `CNAME` to `kinfolk-rc34.onrender.com` at
+Spaceship (it replaced an old `A` record to `62.146.229.66`, an unused server; putting that value
+back undoes it). Render shows the domain verified with a certificate. What follows is how it was
+done, for the next hostname.
+
 **Who:** ATS buys; anyone can do the DNS once it exists.
 
 1. Decide the hostname before buying. A subdomain of a domain ATS already owns (for example
@@ -108,6 +114,8 @@ server and never delivered.
    inbox. Then send yourself a tree invitation from a person's card.
 
 ## 6. Switch the app to the domain
+
+**Step 1 and 2 done on 2026-12-02**; step 3 is still to come, once nobody uses the onrender URL.
 
 **Who:** anyone with the Render dashboard.
 
@@ -149,7 +157,7 @@ server and never delivered.
 ## Verification checklist (all of it, at the end)
 
 - [x] GitHub Actions green on `main`; Render set to deploy after checks pass
-- [ ] `https://<hostname>/api/health` → `{"status":"ok"}`; sign-in works there
+- [x] `https://ats.myloving.family/api/health` → `{"status":"ok"}`; sign-in works there
 - [x] Photo upload survives a redeploy (disk)
 - [ ] Forgot-password email arrives; an invitation email arrives
 - [ ] Boot log shows no PREVIEW block; `ALLOW_DEV_ADAPTERS` absent
