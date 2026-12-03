@@ -36,6 +36,16 @@ describe('serving the built web app', () => {
     }
   });
 
+  it('answers HEAD for a screen as it answers GET, so link checkers and uptime monitors see the site', async () => {
+    for (const url of ['/', '/login', '/s/some-token']) {
+      const response = await ctx.app.inject({ method: 'HEAD', url });
+      expect(response.statusCode, url).toBe(200);
+      expect(response.headers['content-type'], url).toContain('text/html');
+      expect(response.body, url).toBe('');
+    }
+    expect((await ctx.app.inject({ method: 'HEAD', url: '/api/nope' })).statusCode).toBe(404);
+  });
+
   it('caches hashed assets forever and other files not at all', async () => {
     const client = ctx.client();
     const asset = await client.get('/assets/index-abc123.js');

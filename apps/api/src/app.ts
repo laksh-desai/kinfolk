@@ -119,8 +119,10 @@ export async function buildApp(deps: AppDeps, options: BuildAppOptions = {}): Pr
   // route and isn't a file is a screen of the app (SPEC §6.1) — `appHtml` is filled in below.
   let appHtml: string | null = null;
   app.setNotFoundHandler((request, reply) => {
-    if (appHtml !== null && request.method === 'GET' && !request.url.startsWith('/api/')) {
-      return reply.code(200).header('cache-control', 'no-store').type('text/html').send(appHtml);
+    // HEAD too: monitors and link previews ask that way, and a 404 tells them the site is down.
+    const asksForPage = request.method === 'GET' || request.method === 'HEAD';
+    if (appHtml !== null && asksForPage && !request.url.startsWith('/api/')) {
+      return reply.code(200).header('cache-control', 'no-store').type('text/html').send(request.method === 'HEAD' ? '' : appHtml);
     }
     return reply.code(404).send({ error: { code: 'not_found', message: "We couldn't find that." } });
   });
