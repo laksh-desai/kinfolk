@@ -1,4 +1,5 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { deriveKey, signToken, verifyToken } from '../crypto';
 import { assertSafeKey, type ObjectStorage, type StoredObject, type UploadTarget } from './storage';
@@ -10,9 +11,46 @@ export interface FsUploadGrant {
   exp: number;
 }
 
+/** The storage folder itself cannot be used: wrong path, read-only, or a disk that is not there. */
+export class StorageUnavailableError extends Error {
+  constructor(root: string, cause: unknown) {
+    super(
+      `The upload folder ${root} cannot be written to: ${cause instanceof Error ? cause.message : String(cause)}`,
+    );
+    this.name = 'StorageUnavailableError';
+  }
+}
+
+function isMissing(error: unknown): boolean {
+  return error instanceof Error && (error as NodeJS.ErrnoException).code === 'ENOENT';
+}
+
 /**
- * Filesystem storage for development. Uploads go to an API route authorised by a signed,
- * expiring grant — the same shape as an S3 presigned PUT, so the client code path is identical.
+ * Writes the whole file or none of it: the bytes go to a temporary name, are flushed to the
+ * disk, and only then take the real name. A crash or a full disk part-way leaves the previous
+ * file (or no file) in place, never a truncated one.
+ */
+async function writeWhole(file: string, data: Buffer | string): Promise<void> {
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  try {
+    const handle = await open(temporary, 'w');
+    try {
+      await handle.writeFile(data);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
+}
+
+/**
+ * Filesystem storage: development, and production on a persistent disk (ADR 044). Uploads go to
+ * an API route authorised by a signed, expiring grant — the same shape as an S3 presigned PUT,
+ * so the client code path is identical.
  */
 export class FsStorage implements ObjectStorage {
   readonly kind = 'fs' as const;
@@ -28,6 +66,21 @@ export class FsStorage implements ObjectStorage {
   private filePath(key: string): string {
     assertSafeKey(key);
     return path.join(this.root, ...key.split('/'));
+  }
+
+  /**
+   * Proves the folder takes a write, so a deployment whose disk is missing or read-only stops
+   * at boot with the reason rather than at somebody's first upload.
+   */
+  async assertWritable(): Promise<void> {
+    const probe = path.join(this.root, `.write-check-${randomUUID()}`);
+    try {
+      await mkdir(this.root, { recursive: true });
+      await writeWhole(probe, 'ok');
+      await rm(probe, { force: true });
+    } catch (error) {
+      throw new StorageUnavailableError(this.root, error);
+    }
   }
 
   async createUploadTarget(key: string, contentType: string, maxBytes: number): Promise<UploadTarget> {
@@ -48,18 +101,26 @@ export class FsStorage implements ObjectStorage {
   async put(key: string, body: Buffer, contentType: string): Promise<void> {
     const file = this.filePath(key);
     await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, body);
-    await writeFile(`${file}.meta.json`, JSON.stringify({ contentType }), 'utf8');
+    // The description first: a body is then never on disk without it, and a description whose
+    // body never arrived reads as "no such object".
+    await writeWhole(`${file}.meta.json`, JSON.stringify({ contentType }));
+    await writeWhole(file, body);
   }
 
+  /** Null only when the object is not there. A disk that cannot be read is an error, not a 404. */
   async get(key: string): Promise<StoredObject | null> {
     const file = this.filePath(key);
+    let body: Buffer;
+    let meta: string;
     try {
-      const [body, meta] = await Promise.all([readFile(file), readFile(`${file}.meta.json`, 'utf8')]);
-      return { body, contentType: (JSON.parse(meta) as { contentType: string }).contentType };
-    } catch {
-      return null;
+      [body, meta] = await Promise.all([readFile(file), readFile(`${file}.meta.json`, 'utf8')]);
+    } catch (error) {
+      if (isMissing(error)) return null;
+      throw error;
     }
+    const contentType = (JSON.parse(meta) as { contentType?: unknown }).contentType;
+    if (typeof contentType !== 'string') throw new Error(`Stored object ${key} has no content type.`);
+    return { body, contentType };
   }
 
   async delete(key: string): Promise<void> {
