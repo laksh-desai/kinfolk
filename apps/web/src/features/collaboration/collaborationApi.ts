@@ -47,6 +47,7 @@ export const collaborationApi = {
   addAccess: (treeId: string, input: AddAccessInput) => api<{ access: AccessDto }>(`/api/trees/${treeId}/access`, { method: 'POST', body: input }),
   changeRole: (treeId: string, accessId: string, role: AccessRole) =>
     api<{ access: AccessDto }>(`/api/trees/${treeId}/access/${accessId}`, { method: 'PATCH', body: { role } }),
+  makeOwner: (treeId: string, accessId: string) => api<{ ok: true }>(`/api/trees/${treeId}/access/${accessId}/make-owner`, { method: 'POST' }),
   revokeAccess: (treeId: string, accessId: string) => api<undefined>(`/api/trees/${treeId}/access/${accessId}`, { method: 'DELETE' }),
   answerAccessInvite: (accessId: string, decision: 'accept' | 'decline') => api<undefined>(`/api/me/access-invites/${accessId}/${decision}`, { method: 'POST' }),
   createShareLink: (treeId: string, expiresInDays: 7 | 30 | 90 | null) =>

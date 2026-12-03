@@ -144,3 +144,37 @@ describe('sharing a tree (SPEC §5.6)', () => {
     expect(within(dialog).queryByRole('button', { name: 'Create link' })).not.toBeInTheDocument();
   }, 60_000);
 });
+
+describe('handing a tree to a colleague (ADR 046)', () => {
+  it('offers it for people who have accepted, confirms, and tells the server', async () => {
+    const user = userEvent.setup();
+    const { server } = accessServer({
+      members: [member(), member({ id: 'a3', name: null, email: 'zara@example.com', status: 'invited', acceptedAt: null })],
+    });
+    let handedTo: string | null = null;
+    server.api.set(`POST /api/trees/${TREE_ID}/access/a1/make-owner`, () => {
+      handedTo = 'a1';
+      return { body: { ok: true } };
+    });
+    await renderApp(`/trees/${TREE_ID}/access`);
+    await screen.findByRole('list', { name: 'People with access' });
+
+    // Someone who has not accepted has no account to hand it to.
+    expect(screen.queryByRole('button', { name: 'Make zara@example.com the owner' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Make Kiran Rao the owner' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Make Kiran Rao the owner of “Sharma family”?' });
+    expect(confirm).toHaveTextContent('You will still be able to edit it');
+    expect(handedTo).toBeNull();
+    await user.click(within(confirm).getByRole('button', { name: 'Make owner' }));
+    await waitFor(() => expect(handedTo).toBe('a1'));
+    await expectNoAxeViolations();
+  }, 60_000);
+
+  it('is not offered to someone who does not own the tree', async () => {
+    accessServer({ canManage: false });
+    await renderApp(`/trees/${TREE_ID}/access`);
+    await screen.findByRole('list', { name: 'People with access' });
+    expect(screen.queryByRole('button', { name: /the owner$/ })).not.toBeInTheDocument();
+  }, 60_000);
+});

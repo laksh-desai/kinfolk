@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { buttonClasses } from '../../components/Button';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -23,7 +23,7 @@ export function DeleteAccountSection() {
   return (
     <AccountSection
       title="Export or delete your account"
-      description="Download a copy of everything first. Deleting your account can’t be undone."
+      description="Deleting your account deletes every family tree you own, unless you make a colleague its owner first. It can’t be undone."
     >
       <div className="flex flex-wrap gap-3">
         <a href="/api/account/export" download className={buttonClasses('secondary')}>
@@ -50,6 +50,24 @@ export function DeleteAccountSection() {
           navigate('/signup', { replace: true });
         }}
       >
+        {ownedTrees.length > 0 ? (
+          <div role="group" aria-label="Family trees that will be deleted" className="rounded-card border border-danger bg-danger-soft p-4">
+            <p className="font-semibold">
+              {ownedTrees.length === 1 ? '1 family tree you own' : `${ownedTrees.length} family trees you own`} will be deleted with your account,{' '}
+              {peopleTotal} {peopleTotal === 1 ? 'person' : 'people'} in all.
+            </p>
+            <p className="mt-1">To keep one, make a colleague its owner first. Open its sharing screen, invite them if they are not there yet, and choose “Make owner”.</p>
+            <ul className="mt-2 flex flex-col gap-1">
+              {ownedTrees.map((tree) => (
+                <li key={tree.id}>
+                  <Link to={`/trees/${tree.id}/access`} className="font-semibold text-accent underline underline-offset-4">
+                    Hand over “{tree.name}”
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <p>This permanently destroys:</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>Your profile, photo, and sign-in details ({user.email})</li>

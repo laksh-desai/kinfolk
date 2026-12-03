@@ -21,12 +21,16 @@ const SORTS: Array<{ key: SortKey; label: string }> = [
 
 const label = (member: Pick<AccessDto, 'name' | 'email'>) => member.name || member.email || 'Someone with access';
 
-/** Who has access: searchable, sortable, role changeable inline, revocable with confirmation (SPEC §5.6). */
-export function AccessMemberList({ treeId, list }: { treeId: string; list: AccessListDto }) {
+/**
+ * Who has access: searchable, sortable, role changeable inline, revocable with confirmation
+ * (SPEC §5.6). The owner can also hand the tree to anyone who has accepted (ADR 046).
+ */
+export function AccessMemberList({ treeId, treeName, list }: { treeId: string; treeName: string; list: AccessListDto }) {
   const searchId = useId();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('name');
   const [revoking, setRevoking] = useState<AccessDto | null>(null);
+  const [handingTo, setHandingTo] = useState<AccessDto | null>(null);
 
   const members = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -97,6 +101,11 @@ export function AccessMemberList({ treeId, list }: { treeId: string; list: Acces
                   <option value="viewer">Viewer</option>
                   <option value="editor">Editor</option>
                 </select>
+                {member.status === 'active' ? (
+                  <Button variant="secondary" onClick={() => setHandingTo(member)} aria-label={`Make ${label(member)} the owner`}>
+                    Make owner
+                  </Button>
+                ) : null}
                 <Button variant="danger-quiet" onClick={() => setRevoking(member)} aria-label={`Remove access for ${label(member)}`}>
                   Remove
                 </Button>
@@ -128,6 +137,25 @@ export function AccessMemberList({ treeId, list }: { treeId: string; list: Acces
         }}
       >
         <p>They won’t be able to open this family tree any more. You can invite them again later.</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={handingTo !== null}
+        onOpenChange={(open) => !open && setHandingTo(null)}
+        title={handingTo ? `Make ${label(handingTo)} the owner of “${treeName}”?` : 'Make them the owner?'}
+        confirmLabel="Make owner"
+        pendingLabel="Handing over…"
+        variant="primary"
+        onConfirm={async () => {
+          if (!handingTo) return;
+          await collaborationApi.makeOwner(treeId, handingTo.id);
+          // Everything about this tree reads differently now: who manages it, and what this person may do.
+          await Promise.all([queryClient.invalidateQueries({ queryKey: ['tree', treeId] }), queryClient.invalidateQueries({ queryKey: ['trees'] })]);
+          toast({ title: `${label(handingTo)} now owns “${treeName}”`, description: 'You can still edit it.', tone: 'success' });
+        }}
+      >
+        <p>They will decide who can see and edit this family tree, and only they will be able to delete it. You will still be able to edit it.</p>
+        <p>Only the new owner can hand it back.</p>
       </ConfirmDialog>
     </div>
   );

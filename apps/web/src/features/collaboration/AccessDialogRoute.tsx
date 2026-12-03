@@ -45,7 +45,7 @@ export function Component() {
           ) : access.isError ? (
             <ErrorState error={access.error} title="The access list didn’t load" onRetry={() => void access.refetch()} retrying={access.isRefetching} className="py-4" />
           ) : (
-            <AccessMemberList treeId={tree.id} list={access.data} />
+            <AccessMemberList treeId={tree.id} treeName={tree.name} list={access.data} />
           )}
         </section>
         {isOwner ? <ShareLinksSection treeId={tree.id} /> : null}
