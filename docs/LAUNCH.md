@@ -151,11 +151,12 @@ server and never delivered.
    Commit as `docs(deploy): production on <hostname>`.
 2. Give ATS: the URL, the demo or their own login, the records passphrase, and where the Cloudflare,
    email-provider and Spaceship logins are kept.
-3. Check the Render database's **Recovery** page once so the retention window is known (DEPLOY.md
-   "Backups and restore").
+3. Backups: `docs/BACKUP.md`. The nightly off-site backup needs three GitHub secrets and
+   `BACKUP_TOKEN` on Render; run it once by hand and open the artifact with the passphrase.
 
 ## Verification checklist (all of it, at the end)
 
+- [ ] Nightly off-site backup has run green once and its artifact has been decrypted by hand (`docs/BACKUP.md`)
 - [x] GitHub Actions green on `main`; Render set to deploy after checks pass
 - [x] `https://ats.myloving.family/api/health` → `{"status":"ok"}`; sign-in works there
 - [x] Photo upload survives a redeploy (disk)

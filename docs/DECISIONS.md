@@ -1068,3 +1068,24 @@ stays, and setting `S3_*` still takes precedence.
 version before starting the new one, so each deploy is a short outage. Uploads are covered by
 Render's daily disk snapshots (about a week) and are lost if the service is deleted; moving to R2
 later is a copy of the folder and five variables.
+
+## 045 — A nightly backup that does not live on Render
+
+**Context.** Everything ATS enters is in one Render account: the database (point-in-time recovery
+of a few days) and the upload disk (daily snapshots, about a week). Closing the account, a lapsed
+bill, or deleting the database takes the backups with it, and a mistake noticed after a week is
+past recovering. The owner called losing records "damning" and made an off-site copy mandatory.
+
+**Decision.** A scheduled GitHub Actions workflow (`backup.yml`) dumps the database, restores the
+dump into a scratch Postgres to prove it, copies every upload, encrypts the pack with a passphrase
+held only by the owner, and keeps it as an artifact for 90 days. The upload disk is not reachable
+from outside, so the API gained two routes that list and hand out the stored files, present only
+when `BACKUP_TOKEN` is set and answering only to it (404 otherwise, whatever the session). Alternatives
+weighed: SSH into the service (no new route, but the key is a shell on everything in the Render
+account); a storage bucket (longer retention, but another account, which ADR 044 had just avoided).
+
+**Consequences.** No new account and no cost. The token is a second way to read every upload and
+must be kept like a password; the database URL in GitHub's secrets is a way to read everything
+else. Retention is capped at 90 days and by the repository's artifact allowance; `docs/BACKUP.md`
+says what to do when either pinches, and how to restore. GitHub disables schedules in a repository
+with no commits for 60 days.

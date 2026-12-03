@@ -144,6 +144,9 @@ button disappears from the sign-in screen and the routes are not registered (ADR
 
 ## Backups and restore
 
+> The off-site nightly backup, and how to restore from it, is in `docs/BACKUP.md` (ADR 045).
+> Uploads are on the service's persistent disk, not R2 (ADR 044); Render snapshots it daily.
+
 Everything a client has entered is in the one Postgres instance; the uploads (photos, record
 PDFs) are in R2, which Render does not back up.
 

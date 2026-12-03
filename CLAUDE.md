@@ -15,6 +15,7 @@ forever.
 | `docs/SPEC.md` | The full product spec. Source of truth. | Human. Do not edit without asking. |
 | `docs/PROGRESS.md` | Milestone status, what's done, what's next. | You, every checkpoint. |
 | `docs/DECISIONS.md` | Architecture decision records. | You, whenever you choose between real alternatives. |
+| `docs/BACKUP.md` | Backups: what runs nightly, the secrets, how to restore. | You, when backup changes. |
 | `docs/DEFECTS-VERIFIED.md` | Proof each defect in SPEC §6 is absent. | You, as features land. |
 | `CLAUDE.md` | This file — conventions, invariants, live state. | You, every checkpoint. |
 
@@ -170,7 +171,7 @@ deviation is large, open an ADR and link it here instead of explaining it twice.
 - `.env.example` adds `NODE_ENV`, `LOCAL_STORAGE_DIR`, `MAIL_OUTBOX_DIR` for the dev adapters (ADR 007), plus the deployment knobs `ALLOW_DEV_ADAPTERS`, `SIGNUP_ALLOWLIST`, `RECORDS_PASSPHRASE`, `SEED_EMAIL`/`SEED_PASSWORD`. Extra tables beyond §3: `Session`, `OAuthAccount`, `PasswordReset`, `ReviewAssignment`; extra columns `Tree.version`, invitation stage timestamps (Q1, Q22, Q28).
 - No email reminders (§5.8's last sentence): table, flag, and all; dropped by the owner (ADR 039, Q52). Key Events itself stays.
 - `Person.linkedTreeId` is server-managed and `photoUrl` must be under the tree's file prefix; undo restores them via audit tokens (ADR 012).
-- Production: Secure cookies only when `NODE_ENV=production`, so plain-http test clients work. Google sign-in is off unless both Google variables are set (ADR 038); a preview may boot with `ALLOW_DEV_ADAPTERS=true` on disk storage and a file mail outbox, loudly (ADR 036) — §5.1/§7 assume all three services. Uploads may live on a persistent disk instead of S3 (`LOCAL_STORAGE_PERSISTENT`, ADR 044).
+- Production: Secure cookies only when `NODE_ENV=production`, so plain-http test clients work. Google sign-in is off unless both Google variables are set (ADR 038); a preview may boot with `ALLOW_DEV_ADAPTERS=true` on disk storage and a file mail outbox, loudly (ADR 036) — §5.1/§7 assume all three services. Uploads may live on a persistent disk instead of S3 (`LOCAL_STORAGE_PERSISTENT`, ADR 044); `/api/backup/files*` (only with `BACKUP_TOKEN`) feeds `.github/workflows/backup.yml` (ADR 045).
 - Fit-to-content may zoom below 25% (down to 5%) so trees open whole; manual zoom stays 25–200% (QUESTIONS Q34, ADR 016).
 - Generations: BFS-anchored then push/pull-down, not pure longest path, so married-in siblings share a row (Q19, ADR 014).
 - No planning questionnaire: removed from the model, the UI, and the database (ADR 028, QUESTIONS Q45). SPEC §3/§5.4/§5.7 still describe it.
