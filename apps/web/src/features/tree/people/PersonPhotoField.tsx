@@ -12,13 +12,15 @@ interface PersonPhotoFieldProps {
   treeId: string;
   person: Person;
   name: string;
+  /** Just the buttons, for a place that already shows the photo beside the name. */
+  compact?: boolean;
 }
 
 /**
  * Photo upload for a person. The image is stored first; attaching it is an ordinary tree change,
  * so it shows immediately, saves with the rest, and can be undone.
  */
-export function PersonPhotoField({ treeId, person, name }: PersonPhotoFieldProps) {
+export function PersonPhotoField({ treeId, person, name, compact = false }: PersonPhotoFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState(false);
@@ -63,7 +65,7 @@ export function PersonPhotoField({ treeId, person, name }: PersonPhotoFieldProps
     <div className="flex flex-col gap-3">
       <FormAlert message={error} alertRef={alertRef} />
       <div className="flex flex-wrap items-center gap-4">
-        <Avatar name={name} src={person.photoUrl} size="lg" decorative={false} />
+        {compact ? null : <Avatar name={name} src={person.photoUrl} size="lg" decorative={false} />}
         <div className="flex flex-wrap gap-2">
           <input
             ref={inputRef}
@@ -87,7 +89,7 @@ export function PersonPhotoField({ treeId, person, name }: PersonPhotoFieldProps
           ) : null}
         </div>
       </div>
-      <p className="text-sm text-ink-muted">JPEG, PNG, or WebP, up to 8 MB. Changes to the photo save straight away.</p>
+      {compact ? null : <p className="text-sm text-ink-muted">JPEG, PNG, or WebP, up to 8 MB. Changes to the photo save straight away.</p>}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { toCalendarDay } from '@kinfolk/shared/dates/partialDate';
 import { planPages, type Paper } from '@kinfolk/shared/export/paginate';
 import { buildPdf, type PdfPage } from '@kinfolk/shared/export/pdf';
 import { treeSvg } from '@kinfolk/shared/export/treeSvg';
@@ -96,6 +97,51 @@ function brandImage(path: string): Promise<string | null> {
   return pending;
 }
 
+/** Photos are drawn 44 units across and painted at up to two pixels a unit; this leaves room to spare. */
+const PHOTO_PIXELS = 176;
+
+/**
+ * One person's photo as a small JPEG data URI, or null if it cannot be had. The stored photo is
+ * 512 pixels square; sixty of those inside one SVG is megabytes the page then has to decode, for
+ * a picture printed under an inch wide.
+ */
+async function photoDataUri(url: string): Promise<string | null> {
+  try {
+    const response = await fetch(url, { credentials: 'include' });
+    if (!response.ok) return null;
+    const bitmap = await createImageBitmap(await response.blob());
+    const canvas = document.createElement('canvas');
+    canvas.width = PHOTO_PIXELS;
+    canvas.height = PHOTO_PIXELS;
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, PHOTO_PIXELS, PHOTO_PIXELS);
+    // Cover the square from the middle, as the card on screen does.
+    const side = Math.min(bitmap.width, bitmap.height);
+    context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, PHOTO_PIXELS, PHOTO_PIXELS);
+    bitmap.close();
+    return canvas.toDataURL('image/jpeg', 0.9);
+  } catch {
+    // A photo that will not load is not a reason to refuse the export: that card gets initials.
+    return null;
+  }
+}
+
+/** Every photo in the tree, a few at a time so a large family does not open sixty requests at once. */
+async function loadPhotos(people: ReadonlyArray<{ id: string; photoUrl: string | null }>): Promise<Map<string, string>> {
+  const photos = new Map<string, string>();
+  const waiting = people.filter((person): person is { id: string; photoUrl: string } => Boolean(person.photoUrl));
+  const worker = async () => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      const uri = await photoDataUri(next.photoUrl);
+      if (uri) photos.set(next.id, uri);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, waiting.length) }, worker));
+  return photos;
+}
+
 export interface ExportInput {
   graph: TreeGraph;
   layout: LayoutResult;
@@ -125,14 +171,19 @@ export async function exportTree(format: ExportFormat, input: ExportInput, optio
     return;
   }
 
-  const [watermark, logo] = await Promise.all([brandImage('/brand/ats-mark.png'), brandImage('/brand/ats-lockup.png')]);
-  // No `today`: a document that will be filed for years shows birth and death years, not an age
-  // that is wrong by next spring (ADR 043). The screen keeps the age.
+  // The mark is drawn across the whole page, so it comes from the large print file; the small
+  // one stands in if that cannot be fetched (ADR 047).
+  const [printMark, logo, photos] = await Promise.all([brandImage('/brand/ats-mark-print.png'), brandImage('/brand/ats-lockup.png'), loadPhotos(input.graph.people)]);
+  const watermark = printMark ?? (await brandImage('/brand/ats-mark.png'));
+  // Ages, as on screen, at the owner's request (ADR 047, superseding ADR 043's years): the date
+  // in the footer says when those ages were true.
   const svg = treeSvg(input.graph, input.layout, {
     title: input.treeName,
     relationOf: input.relationOf,
     footer: `Exported ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`,
     confidential: 'CONFIDENTIAL',
+    today: toCalendarDay(new Date()),
+    photoOf: (personId) => photos.get(personId) ?? null,
     ...(watermark ? { watermark } : {}),
     ...(logo ? { logo } : {}),
   });
