@@ -32,7 +32,9 @@ services:
       pnpm --filter api exec prisma generate &&
       pnpm --filter api exec prisma migrate deploy &&
       pnpm --filter web build
-    startCommand: pnpm --filter api start
+    # node itself, not `pnpm --filter api start`: the host's stop signal goes to this process, and
+    # through pnpm and tsx it never arrived, so no deploy ever shut the server down in order.
+    startCommand: cd apps/api && exec node --import tsx src/server.ts
     healthCheckPath: /api/health
     # A push to main deploys only once GitHub's CI workflow (.github/workflows/ci.yml) is green.
     autoDeployTrigger: checksPass
@@ -71,10 +73,8 @@ services:
         sync: false
       - key: SIGNUP_ALLOWLIST
         sync: false
-      # Public records ask for this before they can be opened or replaced (ADR 037). Without it
-      # records are open to every member of the tree, so a deployment should always set it.
-      - key: RECORDS_PASSPHRASE
-        sync: false
+      # RECORDS_PASSPHRASE (ADR 037) is deliberately unset: the people on a tree are ATS colleagues,
+      # so its record PDFs are open to every member of that tree. Set it to bring the lock back.
 
 databases:
   - name: kinfolk-preview-db

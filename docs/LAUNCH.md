@@ -14,9 +14,10 @@ State on 2026-12-02:
   bundle budget, search, the printable PDF, …). The first push failed to build because
   `@fastify/compress` was locked but missing from `apps/api/package.json`; `1751777` fixed it.
 - The site is live at **https://ats.myloving.family** (steps 4 and 6 done on 2026-12-02).
-- Render environment has `WEB_URL=https://ats.myloving.family`, `API_URL` (still the onrender URL), `RECORDS_PASSPHRASE`
-  (equal to the demo password — must change), `SEED_EMAIL`, `SEED_PASSWORD`, `ALLOW_DEV_ADAPTERS=true`,
+- Render environment has `WEB_URL=https://ats.myloving.family`, `API_URL` (still the onrender URL), no `RECORDS_PASSPHRASE` (removed 2026-12-02 by the owner: members of a tree are colleagues), `SEED_EMAIL`, `SEED_PASSWORD`, `ALLOW_DEV_ADAPTERS=true`,
   `LOCAL_STORAGE_DIR=/var/data/storage` and `LOCAL_STORAGE_PERSISTENT=true` on a 1 GB disk, no `S3_*`, no `SMTP_URL`/`MAIL_FROM`, no `SIGNUP_ALLOWLIST` (anyone may sign up — intended).
+- The start command is `cd apps/api && exec node --import tsx src/server.ts`, so a deploy's stop
+  signal reaches the server and it finishes requests in flight (the log says "Stopped cleanly.").
 - CI is green on `main` and Render deploys only after checks pass (set 2026-11-25). Step 1 is done.
 - DNS for `myloving.family` is at Spaceship (Spaceship nameservers). The domain also carries
   Microsoft 365 mail (root `MX`, SPF `TXT`, `autodiscover`) and a separate site on `dev`: leave
@@ -136,9 +137,8 @@ server and never delivered.
 2. The boot log must **not** print the "running as a PREVIEW deployment" block. If the service fails
    to boot, the log names the missing variable (`env.ts` refuses to start without storage and SMTP in
    production — that is the point).
-3. Set a new `RECORDS_PASSPHRASE` that is **not** the demo password (today they are the same, which
-   makes the passphrase useless). Deploy. Tell ATS the new passphrase; existing unlocked sessions
-   last at most 30 minutes.
+3. `RECORDS_PASSPHRASE` was removed on 2026-12-02 at the owner's request; nothing to do. Record
+   PDFs are open to every member of their tree.
 4. Google sign-in stays off by decision (ADR 038); nothing to do.
 5. Decide the demo account: either rotate its password (`pnpm db:seed` against the hosted database
    with a new `SEED_PASSWORD`, see DEPLOY.md §4) or delete it from the account page once ATS has
@@ -161,6 +161,6 @@ server and never delivered.
 - [x] Photo upload survives a redeploy (disk)
 - [ ] Forgot-password email arrives; an invitation email arrives
 - [ ] Boot log shows no PREVIEW block; `ALLOW_DEV_ADAPTERS` absent
-- [ ] `RECORDS_PASSPHRASE` differs from every login password
+- [x] `RECORDS_PASSPHRASE` removed by decision (2026-12-02)
 - [ ] Share link and review link open on the new hostname
 - [x] `.env.example` guard test committed
