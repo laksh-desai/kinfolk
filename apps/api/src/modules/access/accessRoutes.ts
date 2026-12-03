@@ -106,6 +106,50 @@ export async function accessRoutes(app: FastifyInstance, opts: { deps: AppDeps; 
     return reply.code(204).send();
   });
 
+  /**
+   * Hands the tree to a colleague (ADR 046). Only to someone who has already accepted access to
+   * this tree: they have an account, they have seen the tree, and nobody can push a tree onto a
+   * stranger. The previous owner stays on as an editor, so handing over is never losing access.
+   */
+  app.post('/api/trees/:treeId/access/:accessId/make-owner', async (request) => {
+    const { treeId, accessId } = request.params as { treeId: string; accessId: string };
+    const { tree, user } = await requireTreeRole(deps, request, treeId, ['owner'], 'Only the tree owner can hand it to someone else.');
+    const access = await deps.prisma.access.findFirst({ where: { id: accessId, treeId: tree.id, status: { not: 'revoked' } } });
+    if (!access) throw new NotFoundError('That person no longer has access to this tree.');
+    const newOwnerId = access.userId;
+    if (access.status !== 'active' || !newOwnerId) {
+      throw new ConflictError('They need to have accepted their invitation before the tree can be handed to them.', 'access_not_accepted');
+    }
+    const previousEmail = user.email.toLowerCase();
+    const previousName = userDisplayName(user);
+    await deps.prisma.$transaction(async (tx) => {
+      // Guarded on the owner we checked, so two hand-overs at once cannot both win.
+      const moved = await tx.tree.updateMany({ where: { id: tree.id, ownerId: user.id }, data: { ownerId: newOwnerId } });
+      if (moved.count !== 1) throw new ConflictError('This tree has just changed hands. Refresh and try again.', 'owner_changed');
+      // An owner is never also a member: their old row goes, and the previous owner gets one.
+      await tx.access.update({ where: { id: access.id }, data: { status: 'revoked' } });
+      await tx.access.upsert({
+        where: { treeId_email: { treeId: tree.id, email: previousEmail } },
+        create: { treeId: tree.id, email: previousEmail, name: previousName, role: 'editor', status: 'active', userId: user.id, invitedById: newOwnerId, invitedAt: deps.now(), acceptedAt: deps.now() },
+        update: { name: previousName, role: 'editor', status: 'active', userId: user.id, invitedById: newOwnerId, invitedAt: deps.now(), acceptedAt: deps.now() },
+      });
+      await tx.auditEvent.create({
+        data: { treeId: tree.id, actorId: user.id, action: 'tree.transfer', targetType: 'tree', targetId: tree.id, before: { ownerId: user.id }, after: { ownerId: newOwnerId } },
+      });
+    });
+    const from = previousName ?? user.email;
+    await deps.mailer.send({
+      to: access.email,
+      subject: `${from} made you the owner of “${tree.name}” on Kinfolk`,
+      text: [
+        `${from} has handed the family tree “${tree.name}” to you. You now decide who can see and edit it; ${from} can still edit it.`,
+        '',
+        `${deps.env.WEB_URL}/trees/${tree.id}`,
+      ].join('\n'),
+    });
+    return { ok: true };
+  });
+
   /** The signed-in person's own pending access invitations, matched by their email. */
   app.post('/api/me/access-invites/:accessId/:decision', async (request, reply) => {
     const { user } = requireAuth(request);
