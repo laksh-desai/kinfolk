@@ -5,6 +5,7 @@ import { IconButton } from '../../../components/IconButton';
 import { announce } from '../../../lib/announcer';
 import type { TreeView } from '../useTreeView';
 import { useTreeShortcuts } from '../useTreeShortcuts';
+import { relationLabel } from '../useTreeView';
 
 // Fetched the first time someone asks for it; most visits never do.
 const ShortcutHelpDialog = lazy(() => import('../ShortcutHelpDialog').then((module) => ({ default: module.ShortcutHelpDialog })));
@@ -37,7 +38,7 @@ export function TreeSearch({ view, onChoose, showTrigger = false }: TreeSearchPr
     const shown = new Set(view.layout.nodes.map((node) => node.personId));
     return view.graph.people
       .filter((person) => shown.has(person.id))
-      .map((person) => ({ id: person.id, name: view.names.get(person.id) ?? '', detail: view.relationToFocus.get(person.id)?.label ?? null }));
+      .map((person) => ({ id: person.id, name: view.names.get(person.id) ?? '', detail: relationLabel({ relationToFocus: view.relationToFocus }, person.id) ?? null }));
   }, [view.graph.people, view.layout.nodes, view.names, view.relationToFocus]);
 
   const close = () => {

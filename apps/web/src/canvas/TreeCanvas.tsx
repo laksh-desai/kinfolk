@@ -13,6 +13,7 @@ import { nextSelection, NAV_KEYS, type NavKey } from './keyboardNav';
 import { Minimap } from './Minimap';
 import { PersonCard } from './PersonCard';
 import { matchesQuery } from './SearchBox';
+import { relationLabel } from '../features/tree/useTreeView';
 import { useCanvasStore } from './useCanvasStore';
 import {
   centreOn,
@@ -375,14 +376,14 @@ export function TreeCanvas({ treeId, view, selectedId, onSelect, highlightPath =
               node={node}
               person={person}
               name={names.get(person.id) ?? ''}
-              relation={relationToFocus.get(person.id)?.label ?? null}
+              relation={relationLabel({ relationToFocus }, person.id) ?? null}
               isFocus={person.id === focusId}
               isClient={clientHousehold.has(person.id)}
               isSelected={person.id === selectedId}
               isTabStop={person.id === tabStop}
               today={today}
               dimmed={
-                onPath ? !onPath.has(person.id) : Boolean(query.trim()) && !matchesQuery({ name: names.get(person.id) ?? '', detail: relationToFocus.get(person.id)?.label ?? null }, query)
+                onPath ? !onPath.has(person.id) : Boolean(query.trim()) && !matchesQuery({ name: names.get(person.id) ?? '', detail: relationLabel({ relationToFocus }, person.id) ?? null }, query)
               }
               onSelect={select}
               onToggleCollapsed={onToggleCollapsed}

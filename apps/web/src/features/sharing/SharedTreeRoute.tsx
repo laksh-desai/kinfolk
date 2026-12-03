@@ -18,6 +18,7 @@ import { TreeOutline } from '../tree/list/TreeOutline';
 import { useTreeView } from '../tree/useTreeView';
 import { SharedPersonPanel } from './SharedPersonPanel';
 import { toViewGraph } from './toViewGraph';
+import { relationLabel } from '../tree/useTreeView';
 
 /**
  * A tree opened from a share link (SPEC §5.6), public at /s/:token. Read-only, redacted by the
@@ -117,7 +118,7 @@ export function Component() {
           <SharedPersonPanel
             person={selected}
             name={view.names.get(selected.id) ?? ''}
-            relation={view.relationToFocus.get(selected.id)?.label ?? null}
+            relation={relationLabel(view, selected.id) ?? null}
             closeTo={hrefFor(null)}
             relatives={relatives}
           />

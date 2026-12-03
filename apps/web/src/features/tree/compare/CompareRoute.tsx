@@ -4,6 +4,7 @@ import { PersonCombobox, type PersonCandidate } from '../../../components/Person
 import { PanelShell } from '../people/PanelShell';
 import { useTreeOutlet } from '../treeOutlet';
 import { describeRelationship } from './describeRelationship';
+import { relationLabel } from '../useTreeView';
 
 /**
  * Compare two people (SPEC §4.4): the relationship both ways and the path that connects them,
@@ -17,7 +18,7 @@ export function Component() {
   const b = view.index.person(params.get('b') ?? '') ? (params.get('b') as string) : '';
   const nameOf = (id: string) => view.names.get(id) ?? 'Unnamed person';
   const candidates = useMemo<PersonCandidate[]>(
-    () => view.graph.people.map((person) => ({ id: person.id, name: view.names.get(person.id) ?? '', detail: view.relationToFocus.get(person.id)?.label ?? null })),
+    () => view.graph.people.map((person) => ({ id: person.id, name: view.names.get(person.id) ?? '', detail: relationLabel({ relationToFocus: view.relationToFocus }, person.id) ?? null })),
     [view.graph.people, view.names, view.relationToFocus],
   );
   // What is typed in each field; a chosen person's name fills it in.

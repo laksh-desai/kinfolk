@@ -29,6 +29,7 @@ import { canEditTree } from './treePermissions';
 import { treeGraphQuery, type TreeGraphResponse } from './treeQueries';
 import { useTreeView } from './useTreeView';
 import { CLIENT_SELF_SERVICE } from '../../lib/audience';
+import { relationLabel } from './useTreeView';
 
 export async function loader({ params }: LoaderFunctionArgs) {
   return queryClient.ensureQueryData(treeGraphQuery(params.treeId ?? ''));
@@ -184,7 +185,7 @@ export function Component() {
             Send for review
           </Link>
         ) : null}
-        {count > 0 ? <ExportMenu input={{ graph: view.graph, layout: view.layout, treeName: tree.name, relationOf: (personId) => view.relationToFocus.get(personId)?.label ?? null }} /> : null}
+        {count > 0 ? <ExportMenu input={{ graph: view.graph, layout: view.layout, treeName: tree.name, relationOf: (personId) => relationLabel(view, personId) ?? null }} /> : null}
         {count > 0 || editable ? (
           // The occasional jobs, out of the way of the everyday ones.
           <Menu

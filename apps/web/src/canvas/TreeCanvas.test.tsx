@@ -27,7 +27,7 @@ describe('tree canvas', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Sharma family' })).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe('Sharma family · Kinfolk'));
     const canvas = screen.getByRole('region', { name: 'Family tree canvas' });
-    expect(within(canvas).getByRole('button', { name: 'Ravi Sharma, Self, focus person' })).toBeInTheDocument();
+    expect(within(canvas).getByRole('button', { name: 'Ravi Sharma, focus person' })).toBeInTheDocument();
     expect(within(canvas).getByRole('button', { name: 'Sita Sharma, Paternal grandmother' })).toBeInTheDocument();
     expect(within(canvas).getByRole('button', { name: 'Radha’s parent — unnamed, Grandparent-in-law' })).toBeInTheDocument();
     const cards = within(canvas).getAllByRole('button').filter((button) => button.dataset.personId);
@@ -48,7 +48,7 @@ describe('tree canvas', () => {
     const { seed } = await openSeedTree();
     const canvas = screen.getByRole('region', { name: 'Family tree canvas' });
     // Ravi is the focus person and Priya is his wife: both are the household the tree is for.
-    expect(within(canvas).getByRole('button', { name: 'Ravi Sharma, Self, focus person' })).toBeInTheDocument();
+    expect(within(canvas).getByRole('button', { name: 'Ravi Sharma, focus person' })).toBeInTheDocument();
     expect(within(canvas).getByRole('button', { name: 'Priya Sharma, Wife, client' })).toBeInTheDocument();
     // A former spouse is not: that marriage has ended.
     expect(within(canvas).getByRole('button', { name: /^Priti Kapoor/ }).getAttribute('aria-label')).not.toMatch(/client/);

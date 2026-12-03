@@ -4,6 +4,7 @@ import { EmptyState } from '../../../components/EmptyState';
 import { useTreeOutlet } from '../treeOutlet';
 import { canEditTree } from '../treePermissions';
 import { PanelShell } from './PanelShell';
+import { relationLabel } from '../useTreeView';
 
 /**
  * "Needs detail" (SPEC §4.2, §5.3): unnamed placeholders and people without a birth date, so the
@@ -22,7 +23,7 @@ export function Component() {
           <Link to={target(person.id)} className="min-h-8 text-accent underline-offset-2 hover:underline">
             {view.names.get(person.id)}
           </Link>
-          <span className="text-sm text-ink-muted">{editable ? action : view.relationToFocus.get(person.id)?.label}</span>
+          <span className="text-sm text-ink-muted">{editable ? action : relationLabel(view, person.id)}</span>
         </li>
       ))}
     </ul>

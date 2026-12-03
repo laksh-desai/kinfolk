@@ -205,6 +205,6 @@ describe('adding relatives (SPEC §4.1, §4.2)', () => {
     await waitFor(() => expect(router.state.location.pathname).toMatch(/\/people\//));
     await waitFor(() => expect(server.changes).toHaveLength(1));
     expect(server.graph().focusPersonId).toBe(server.graph().people[0]?.id);
-    expect(await screen.findByRole('button', { name: 'Ravi, Self, focus person' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Ravi, focus person' })).toBeInTheDocument();
   }, 60_000);
 });

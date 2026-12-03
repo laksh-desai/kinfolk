@@ -21,6 +21,7 @@ import { useTreeView } from '../tree/useTreeView';
 import { ReviewDecisionForm, notifyDecision } from './ReviewDecisionForm';
 import { ReviewPersonPanel } from './ReviewPersonPanel';
 import { reviewApi, reviewTreeQuery } from './reviewApi';
+import { relationLabel } from '../tree/useTreeView';
 
 const EMPTY = { people: [], unions: [], parentChildren: [], focusPersonId: null };
 
@@ -163,7 +164,7 @@ export function Component() {
               </ul>
             </section>
           ) : null}
-          {selected ? <ReviewPersonPanel person={selected} name={view.names.get(selected.id) ?? ''} relation={view.relationToFocus.get(selected.id)?.label ?? null} /> : null}
+          {selected ? <ReviewPersonPanel person={selected} name={view.names.get(selected.id) ?? ''} relation={relationLabel(view, selected.id) ?? null} /> : null}
           {tree.status === 'in_review' ? (
             <ReviewDecisionForm
               treeName={tree.name}

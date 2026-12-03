@@ -21,6 +21,16 @@ export interface TreeView {
   clientHousehold: Set<string>;
 }
 
+/**
+ * What to print for someone's relationship to the focus person, or null for nothing. The focus
+ * person is "Self" to the kinship calculator, which is true and reads oddly on a chart handed to
+ * a client, so it is never shown (ADR 047): their card is marked as the focus instead.
+ */
+export function relationLabel(view: Pick<TreeView, 'relationToFocus'>, personId: string): string | null {
+  const relation = view.relationToFocus.get(personId);
+  return relation && relation.category !== 'self' ? relation.label : null;
+}
+
 /** Everything derived from the graph for drawing, memoised so panning never recomputes it. */
 export function useTreeView(graph: TreeGraph, collapsed: readonly string[]): TreeView {
   const index = useMemo(() => indexGraph(graph), [graph]);

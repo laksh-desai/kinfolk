@@ -9,6 +9,7 @@ import { canEditTree } from '../treePermissions';
 import { PanelShell } from './PanelShell';
 import { PersonNotFound } from './PersonNotFound';
 import { ReadOnlyPanel } from './ReadOnlyPanel';
+import { relationLabel } from '../useTreeView';
 
 const LIMIT = 40;
 
@@ -67,7 +68,7 @@ export function Component() {
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate font-semibold">{candidate.name}</span>
                   <span className="text-sm text-ink-muted">
-                    {[lifespanLabel(candidate.person), view.relationToFocus.get(candidate.person.id)?.label, candidate.score === 0 ? 'Same first name' : null].filter(Boolean).join(' · ')}
+                    {[lifespanLabel(candidate.person), relationLabel(view, candidate.person.id), candidate.score === 0 ? 'Same first name' : null].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 <Icon name="chevron-right" className="size-4 shrink-0 text-ink-muted" />

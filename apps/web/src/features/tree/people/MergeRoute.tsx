@@ -11,6 +11,7 @@ import { MERGE_FIELD_LABELS, mergeFieldText } from './mergeFieldWords';
 import { PanelShell } from './PanelShell';
 import { PersonNotFound } from './PersonNotFound';
 import { ReadOnlyPanel } from './ReadOnlyPanel';
+import { relationLabel } from '../useTreeView';
 
 /**
  * Merge two records of the same person (SPEC §4.6) with field-by-field conflict resolution.
@@ -101,8 +102,8 @@ export function Component() {
             setChoices({});
           }}
           options={[
-            { value: 'this', label: firstName, description: view.relationToFocus.get(first.id)?.label },
-            { value: 'other', label: nameOf(second.id), description: view.relationToFocus.get(second.id)?.label },
+            { value: 'this', label: firstName, description: relationLabel(view, first.id) },
+            { value: 'other', label: nameOf(second.id), description: relationLabel(view, second.id) },
           ]}
         />
         {conflicts.length === 0 ? (

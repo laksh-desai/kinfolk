@@ -36,11 +36,11 @@ describe('tree page editing affordances', () => {
     await renderApp(`/trees/${TREE_ID}`);
     fireEvent.contextMenu(await screen.findByRole('button', { name: /^Emma Becker/ }), { clientX: 10, clientY: 10 });
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Set as focus' }));
-    expect(await screen.findByRole('button', { name: 'Emma Becker, Self, focus person' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Emma Becker, focus person' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ravi Sharma, First cousin' })).toBeInTheDocument();
     await waitFor(() => expect(server.graph().focusPersonId).toBe(server.seed.people.emma.id));
     await user.click(await screen.findByRole('button', { name: 'Undo: Made Emma Becker the focus person' }));
-    expect(await screen.findByRole('button', { name: 'Ravi Sharma, Self, focus person' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Ravi Sharma, focus person' })).toBeInTheDocument();
   }, 60_000);
 
   it('offers only viewing actions in a viewer’s menu, and no save or undo controls', async () => {

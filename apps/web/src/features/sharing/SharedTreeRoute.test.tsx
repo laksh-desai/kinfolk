@@ -40,7 +40,7 @@ describe('a tree opened from a share link (SPEC §5.6, §2)', () => {
     expect(screen.getByText('Shared view · read-only')).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe('Sharma family · shared · Kinfolk'));
     const canvas = await screen.findByRole('region', { name: 'Family tree canvas' });
-    expect(within(canvas).getByRole('button', { name: 'Ravi Sharma, Self, focus person' })).toBeInTheDocument();
+    expect(within(canvas).getByRole('button', { name: 'Ravi Sharma, focus person' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Add person' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Undo/ })).not.toBeInTheDocument();
 

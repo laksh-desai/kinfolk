@@ -9,6 +9,7 @@ import { setFocusPerson } from '../editing/focusPerson';
 import { usePersonDialogs } from '../people/personDialogStore';
 import type { TreeView } from '../useTreeView';
 import { outlineTree } from './outlineTree';
+import { relationLabel } from '../useTreeView';
 
 interface TreeOutlineProps {
   view: TreeView;
@@ -38,7 +39,7 @@ export function TreeOutline({ view, selectedId, personHref, editTreeId }: TreeOu
   const matching = useMemo(() => {
     if (!query.trim()) return null;
     const ids = view.layout.nodes.map((node) => node.personId);
-    return new Set(ids.filter((id) => matchesQuery({ name: view.names.get(id) ?? '', detail: view.relationToFocus.get(id)?.label ?? null }, query)));
+    return new Set(ids.filter((id) => matchesQuery({ name: view.names.get(id) ?? '', detail: relationLabel({ relationToFocus: view.relationToFocus }, id) ?? null }, query)));
   }, [query, view.layout.nodes, view.names, view.relationToFocus]);
   const shows = (personId: string) => !matching || matching.has(personId);
 

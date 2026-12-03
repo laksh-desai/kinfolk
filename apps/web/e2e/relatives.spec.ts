@@ -64,7 +64,7 @@ test.describe('building a family outward from one person (SPEC §4, §12)', () =
     await page.getByRole('textbox', { name: 'First name' }).fill('Ravi');
     await page.getByRole('combobox', { name: 'Gender' }).selectOption('male');
     await page.getByRole('button', { name: 'Add person' }).click();
-    await expect(canvas(page).getByRole('button', { name: 'Ravi, Self, focus person' })).toBeVisible();
+    await expect(canvas(page).getByRole('button', { name: 'Ravi, focus person' })).toBeVisible();
     await waitForSave(page);
 
     // Upward, from the topmost person, creating the unnamed parent in between.
