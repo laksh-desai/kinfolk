@@ -19,6 +19,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # .secrets/ and .mcp.json hold keys on the owner's machine. Ignored, but `git add -f` would
+      # still take them, so a commit that carries either one fails here before it deploys.
+      - name: No secrets in the repository
+        run: |
+          tracked=$(git ls-files .secrets .mcp.json '.env' '.env.*' ':!.env.example')
+          if [ -n "$tracked" ]; then echo "::error::Secret files are tracked: $tracked"; exit 1; fi
       # pnpm from npm, not corepack: corepack asks before downloading and nobody is here to answer.
       - run: npm install -g pnpm@9.15.9
       - uses: actions/setup-node@v4

@@ -19,3 +19,6 @@ apps/api/var/
 
 # MCP server config: written by `claude mcp add --scope project` and holds API keys
 .mcp.json
+
+# Local-only secrets (backup passphrase, provider keys). Never commit; CI fails if anything here is tracked.
+.secrets/
