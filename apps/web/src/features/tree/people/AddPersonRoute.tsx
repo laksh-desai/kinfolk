@@ -46,7 +46,7 @@ export function Component() {
   return (
     <PanelShell
       title={first ? 'Add the first person' : 'Add a person'}
-      subtitle={first ? 'Usually yourself. Everyone else is added from them.' : 'Someone not connected to anyone yet. You can link them to relatives afterwards.'}
+      subtitle={first ? 'Usually the client. Everyone else is added from them.' : 'Someone not connected to anyone yet. You can link them to relatives afterwards.'}
       closeTo={`/trees/${tree.id}`}
       closeLabel="Close"
       focusKey={null}

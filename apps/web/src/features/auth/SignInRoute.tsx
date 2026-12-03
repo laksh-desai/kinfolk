@@ -40,7 +40,7 @@ export function Component() {
   return (
     <AuthLayout
       title="Sign in"
-      intro="Welcome back. Your family tree is where you left it."
+      intro="Welcome back. Your client family trees are where you left them."
       footer={
         <>
           New to Kinfolk?{' '}

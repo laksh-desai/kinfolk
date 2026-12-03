@@ -5,7 +5,8 @@ interface TreeSettingsMenuProps {
   treeName: string;
   onRename: () => void;
   onDelete: () => void;
-  onLinkRequests: () => void;
+  /** Null hides the entry: linking trees belongs to client self-service (ADR 046). */
+  onLinkRequests: (() => void) | null;
 }
 
 /** Owner-only tree actions. Rendered only for the owner, so nobody sees an action they can't take. */
@@ -23,9 +24,11 @@ export function TreeSettingsMenu({ treeName, onRename, onDelete, onLinkRequests 
       <MenuItem icon="pencil" onSelect={onRename}>
         Rename tree
       </MenuItem>
-      <MenuItem icon="link" onSelect={onLinkRequests}>
-        Link requests
-      </MenuItem>
+      {onLinkRequests ? (
+        <MenuItem icon="link" onSelect={onLinkRequests}>
+          Link requests
+        </MenuItem>
+      ) : null}
       <MenuSeparator />
       <MenuItem icon="trash" tone="danger" onSelect={onDelete}>
         Delete this tree…

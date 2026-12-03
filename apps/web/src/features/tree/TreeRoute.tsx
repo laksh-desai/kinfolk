@@ -28,6 +28,7 @@ import { usePersonDialogs } from './people/personDialogStore';
 import { canEditTree } from './treePermissions';
 import { treeGraphQuery, type TreeGraphResponse } from './treeQueries';
 import { useTreeView } from './useTreeView';
+import { CLIENT_SELF_SERVICE } from '../../lib/audience';
 
 export async function loader({ params }: LoaderFunctionArgs) {
   return queryClient.ensureQueryData(treeGraphQuery(params.treeId ?? ''));
@@ -156,7 +157,7 @@ export function Component() {
               treeName={tree.name}
               onRename={() => setRenaming(true)}
               onDelete={() => setDeletingTree(true)}
-              onLinkRequests={() => navigate(`/trees/${treeId}/link-requests`)}
+              onLinkRequests={CLIENT_SELF_SERVICE ? () => navigate(`/trees/${treeId}/link-requests`) : null}
             />
           ) : null
         }
@@ -177,7 +178,7 @@ export function Component() {
           <Icon name="share" />
           {tree.role === 'owner' ? 'Share' : 'People with access'}
         </Link>
-        {tree.role === 'owner' && (tree.status === 'draft' || tree.status === 'approved') && count > 0 ? (
+        {CLIENT_SELF_SERVICE && tree.role === 'owner' && (tree.status === 'draft' || tree.status === 'approved') && count > 0 ? (
           <Link to={`/trees/${treeId}/review`} className={buttonClasses('secondary', 'px-3')}>
             <Icon name="shield" />
             Send for review
@@ -253,7 +254,7 @@ export function Component() {
               }
             >
               {editable
-                ? 'Start with one person — usually yourself. From them you can add parents, partners, children, and siblings, and grow the tree in any direction.'
+                ? 'Start with one person — usually the client. From them you can add parents, partners, children, and siblings, and grow the tree in any direction.'
                 : 'The owner hasn’t added anyone yet. People will appear here as soon as they do.'}
             </EmptyState>
           ) : viewMode === 'list' ? (

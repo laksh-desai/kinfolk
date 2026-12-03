@@ -14,8 +14,8 @@ test('submit for review → reviewer requests changes → owner resolves and res
   const reviewerEmail = await signUp(reviewerPage, 'Nadia');
 
   // Owner sends it for review.
-  await page.goto(`/trees/${treeId}`);
-  await page.getByRole('link', { name: 'Send for review' }).click();
+  // By address: nothing on the tree page leads here while the product is staff-only (ADR 046).
+  await page.goto(`/trees/${treeId}/review`);
   const dialog = page.getByRole('dialog', { name: 'Send “Sharma family” for review' });
   await dialog.getByRole('textbox', { name: 'Reviewer’s email' }).fill(reviewerEmail);
   await dialog.getByRole('textbox', { name: /Note for your reviewer/ }).fill('Please check the in-law branch.');

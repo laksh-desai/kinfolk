@@ -40,7 +40,7 @@ export function NewTreeDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       open={open}
       onOpenChange={(next) => !form.submitting && onOpenChange(next)}
       title="New family tree"
-      description="Usually named after the family, like “Sharma family”. You can rename it anytime."
+      description="Usually named after the client family, like “Sharma family”. You can rename it anytime."
       footer={
         <>
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
@@ -55,7 +55,7 @@ export function NewTreeDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       <form id="new-tree-form" noValidate onSubmit={form.handleSubmit} className="flex flex-col gap-4">
         <FormAlert message={form.formError} alertRef={form.formErrorRef} />
         <TextField field={form.field('name')} label="Tree name" required autoComplete="off" />
-        <TextAreaField field={form.field('description')} label="Description" optionalMark hint="A note for anyone you share it with." rows={3} />
+        <TextAreaField field={form.field('description')} label="Description" optionalMark hint="A note for you and the colleagues you share it with. The search on your dashboard looks here too." rows={3} />
       </form>
     </Dialog>
   );

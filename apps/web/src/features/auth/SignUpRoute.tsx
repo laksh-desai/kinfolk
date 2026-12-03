@@ -32,7 +32,7 @@ export function Component() {
   return (
     <AuthLayout
       title="Create your account"
-      intro="Map your family and the details your advisor needs, at your own pace."
+      intro="Build client family trees and export them as clean, printable charts."
       footer={
         <>
           Already have an account?{' '}

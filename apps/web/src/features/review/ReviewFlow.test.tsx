@@ -35,7 +35,11 @@ describe('sending a tree for review (SPEC §5.7)', () => {
       return { status: 201, body: { review: assignment } };
     });
     const { router } = await renderApp(`/trees/${TREE_ID}`);
-    await user.click(await screen.findByRole('link', { name: 'Send for review' }));
+    // Nothing on the tree page leads here while the product is staff-only (ADR 046); the screen
+    // itself still works at its address.
+    await screen.findByRole('heading', { level: 1, name: 'Sharma family' });
+    expect(screen.queryByRole('link', { name: 'Send for review' })).not.toBeInTheDocument();
+    await router.navigate(`/trees/${TREE_ID}/review`);
     const dialog = await screen.findByRole('dialog', { name: 'Send “Sharma family” for review' });
     expect(dialog).toHaveTextContent('editing is paused for everyone, so they see a stable record');
     await user.click(within(dialog).getByRole('button', { name: 'Send for review' }));

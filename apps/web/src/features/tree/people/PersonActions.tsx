@@ -7,6 +7,7 @@ import { useCanvasStore, useCollapsed } from '../../../canvas/useCanvasStore';
 import { setFocusPerson } from '../editing/focusPerson';
 import { canEditTree } from '../treePermissions';
 import { usePersonDialogs } from './personDialogStore';
+import { CLIENT_SELF_SERVICE } from '../../../lib/audience';
 
 interface PersonActionsProps {
   tree: TreeDto;
@@ -89,10 +90,12 @@ export function PersonActions({ tree, person, name, isFocus, focusId, hasDescend
         ) : null}
         {editable ? (
           <>
-            <Link to={`${base}/invite`} className={buttonClasses('secondary')}>
-              <Icon name="mail" />
-              Invite to Kinfolk
-            </Link>
+            {CLIENT_SELF_SERVICE ? (
+              <Link to={`${base}/invite`} className={buttonClasses('secondary')}>
+                <Icon name="mail" />
+                Invite to Kinfolk
+              </Link>
+            ) : null}
             <Link to={`${base}/merge`} className={buttonClasses('secondary')}>
               <Icon name="merge" />
               Merge with…
