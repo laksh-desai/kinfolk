@@ -28,6 +28,7 @@
       "Read(./.env.development)",
       "Read(./.env.production)",
       "Read(./.env.test)",
+      "Read(./.secrets/**)",
       "Edit(./docs/SPEC.md)"
     ]
   }

@@ -4,14 +4,17 @@ Milestones are defined in `docs/SPEC.md` §10. Update at every checkpoint.
 
 ## In progress
 
-Nothing is in progress. The owner's pass ("efficient and quick to produce a clean, visually
-appealing family tree") closed with M14. Candidates for the next milestone, in the order they
-would pay off:
+Nothing is in progress. M15 closed the launch (domain, email, production mode, off-site backup)
+and turned the product towards the people who actually use it: ATS staff (ADR 046). Candidates
+for the next milestone, in the order they would pay off:
 
-- The `.env.example` guard test (`env.test.ts` asserting every parsed key appears in the file),
-  once the owner has written the deployment block into `.env.example` — the tool cannot.
-- Email delivery (SMTP + `MAIL_FROM`) and the switch off `ALLOW_DEV_ADAPTERS`, which wait on
-  the custom domain; then password reset and invitations work for real.
+- The exported PDF, looked at by the owner as a client deliverable: a cover sheet (client family,
+  date, prepared by) is the likely ask. It is the product's real output and nobody has reviewed
+  it with that eye.
+- Finding a person across trees ("which family is Priya Nair in?"): needs a server search
+  endpoint; the dashboard search only covers tree name, description and owner.
+- An administrator who can reassign a departed employee's trees, if handing over by hand proves
+  fragile; firm-wide visibility if ATS wants every tree open to all staff.
 - A tablet drawer for the person panel at `md` (today a full-screen sheet below `md`).
 - `TreeCanvas` hook extraction (`useViewport`, `useCanvasKeys`): the file is 420 lines with
   four `exhaustive-deps` suppressions, all viewport-only now that search has left it.
@@ -37,6 +40,14 @@ Two things a future session should know about that path:
   doesn't have, so production serving is proven through the app rather than a live process.
 
 ## Done
+
+- **M15 — Launch, and a staff product (2026-12-02).** Live at https://ats.myloving.family in
+  production mode: custom domain, Resend email, uploads on a persistent disk written whole
+  (ADR 044), orderly shutdown that actually runs on Render, a nightly encrypted off-site backup
+  that restores its own dump (ADR 045, `docs/BACKUP.md`), records passphrase removed by the
+  owner. Then ADR 046: trees can be handed to a colleague, account deletion warns which trees
+  go and links to hand them over, the dashboard searches and sorts, client self-service entry
+  points are switched off, and the wording addresses staff.
 
 - **M14 — A cleaner tree** (2026-10-01). One `Menu`/`MenuItem`/`MenuNote` over Radix replaces
   four copies of the dropdown skin, named by its label rather than its trigger; the account

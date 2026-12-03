@@ -1089,3 +1089,35 @@ must be kept like a password; the database URL in GitHub's secrets is a way to r
 else. Retention is capped at 90 days and by the repository's artifact allowance; `docs/BACKUP.md`
 says what to do when either pinches, and how to restore. GitHub disables schedules in a repository
 with no commits for 60 days.
+
+## 046 — The people using Kinfolk are ATS staff
+
+**Context.** SPEC.md describes a client who maps their own family and submits it to a
+professional. The owner corrected this on 2026-12-02: ATS employees build the trees for their
+clients and export the chart; clients do not use the product. Three things followed from the
+original reading and no longer fit. A tree belonged to whoever made it, with no way to pass it
+on, and deleting an account silently took its trees with it — so a client's record lasted as
+long as one employee's login. The words on screen addressed a client ("usually yourself", "your
+advisor"). And the dashboard was a handful of cards, where a member of staff will have one tree
+per client family.
+
+**Decision.**
+- *Ownership can be handed over.* The owner makes any member who has accepted access the new
+  owner (`POST /api/trees/:id/access/:accessId/make-owner`); the previous owner stays as an
+  editor. Only to an accepted member: they have an account and have seen the tree, and a tree
+  cannot be pushed onto a stranger. One transaction, guarded on the owner that was checked.
+- *Deleting an account still deletes its trees* — the owner's explicit choice, over refusing the
+  deletion — but the confirmation now leads with which trees will go and a link to hand each over.
+- *Client self-service is switched off, not removed.* Send for review, invite a relative, and
+  link requests keep their routes, code and tests, behind `CLIENT_SELF_SERVICE`
+  (`apps/web/src/lib/audience.ts`); nothing on screen leads to them. Sharing with a colleague stays.
+- *The dashboard finds trees*: search over name, description and owner, and sort by last edited
+  or name (`findTrees`, pure).
+- Wording addresses staff. SPEC.md is the owner's to change and still describes the client flow.
+
+**Consequences.** Firm-wide visibility was considered and not built: each tree is still private
+to its owner and the colleagues it is shared with, which is the least surprising default for
+client records. An employee who leaves must hand their trees over first; nothing does it for
+them, and an administrator role would be the next step if that proves fragile. The review
+workflow's API is live and unreachable from the UI. Search is over what the dashboard already
+loads; searching for a person across trees would need a server endpoint.

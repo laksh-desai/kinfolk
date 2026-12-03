@@ -4,7 +4,8 @@ Family tree builder for financial advisors, trustees, and estate planners. A cli
 their family (including extended family), fills in contact + planning detail, and submits
 the tree to a professional for review.
 
-Full specification: `docs/SPEC.md`. Read it before any structural work. This file is
+Full specification: `docs/SPEC.md`. Read it before any structural work. In practice ATS staff
+build the trees for their clients and export the chart; clients do not use it (ADR 046). This file is
 loaded into every prompt — keep it under ~180 lines and condense rather than append
 forever.
 
@@ -147,7 +148,6 @@ orient. Replace lines rather than stacking them.)*
 - Fastify `maxParamLength` defaults to 100 → signed tokens in paths 414. Set in `app.ts` `routerOptions`.
 - Playwright `getByLabel` substring-matches `aria-label`s (e.g. "Show confirm new password") → use `{ exact: true }`. After a client navigation, wait for the new heading before `fill()`.
 - Hidden "(required)" in labels double-announces and breaks exact label queries; so does announcing an alert you also focus → rely on `aria-required` / focus only.
-- `.claude/settings.json` denies `Read(./.env.*)`, which also blocks the Write tool on `.env.example` → write that one file via shell.
 - `queryClient.ensureQueryData(sessionQuery)` returns a cached `null` after sign-out → any new sign-in path must `setQueryData`/`fetchQuery` the session before navigating, or the guard bounces to /login.
 - Person/union/edge ids are global PKs → pass a distinct `namespace` to `buildSeedTree` per tree. Route titles read the query cache (`routes.tsx` `currentTree`), not stale loader data.
 - Prisma Json columns need `Prisma.DbNull` for null → helpers in `lib/graphRows.ts`. Embedded-Postgres temp dirs can stay locked on Windows after tests → teardown retries, then warns; harmless.
@@ -179,4 +179,5 @@ deviation is large, open an ADR and link it here instead of explaining it twice.
 - Dates are month/day/year, quick add takes a whole date of birth, and the locale is fixed (ADR 031, Q46); cards and list rows show a living person's age, the deceased a lifespan (ADR 032, Q47) — §5 and §6.17 ask for years. Exports show years (ADR 043), and the PDF is tiled sheets on Letter/A4 rather than §5.3's single picture.
 - The product is ATS-branded and dark by default, with blue/pink gender accents and a signed, watermarked export (ADR 033, Q48); §5 describes an unbranded warm surface.
 - Extra to §3/§5: `Person.publicRecordUrl` (one PDF per person, ADR 034), gated by `RECORDS_PASSPHRASE` when set (ADR 037, Q51), and the client-household marking on the canvas (ADR 035) — all asked for by ATS (Q49).
+- The users are ATS staff, not clients (ADR 046): trees can be handed to a colleague (`make-owner`), the dashboard searches and sorts (`findTrees`), and send-for-review, invite-a-relative and link requests are unreachable from the UI while `lib/audience.ts` `CLIENT_SELF_SERVICE` is false — their routes and tests remain.
 - Re-parenting is on the Relationships screen only, no drag onto connectors (Q35). Union dates are whole month/day/year dates there (ADR 042), as §5.8's anniversaries need.
