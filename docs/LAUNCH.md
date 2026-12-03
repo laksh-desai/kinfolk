@@ -165,7 +165,8 @@ block. The demo account stays, by the owner's decision.
 
 ## Verification checklist (all of it, at the end)
 
-- [ ] Nightly off-site backup has run green once and its artifact has been decrypted by hand (`docs/BACKUP.md`)
+- [x] Nightly off-site backup has run green once (2026-12-03, run 2: dump restored on the runner, 3 users, 2 trees, 16 people; uploads copied; pack encrypted and re-opened)
+- [ ] One backup artifact downloaded and decrypted by hand with the passphrase (`docs/BACKUP.md`, "Getting it back")
 - [x] GitHub Actions green on `main`; Render set to deploy after checks pass
 - [x] `https://ats.myloving.family/api/health` → `{"status":"ok"}`; sign-in works there
 - [x] Photo upload survives a redeploy (disk)
