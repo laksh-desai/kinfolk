@@ -182,3 +182,84 @@ describe('paginating a picture onto sheets (SPEC §5.3)', () => {
     for (const tile of plan.tiles) expect(tile.x + tile.width).toBeLessThanOrEqual(plan.pageWidth - plan.marginPt + 0.01);
   });
 });
+
+describe('what a printed card carries (ADR 047)', () => {
+  const today = { year: 2026, month: 12, day: 3 };
+  const cardOf = (svg: string, name: string) => {
+    const at = svg.indexOf(`>${name}<`);
+    expect(at, name).toBeGreaterThan(-1);
+    const start = svg.lastIndexOf('<g transform="translate(', at);
+    return svg.slice(start, svg.indexOf('</g>', at));
+  };
+
+  it('fills the page with the ATS tree: as large as fits, whole, centred, and still faint', () => {
+    const svg = treeSvg(graph, layout, { title: 'Sharma family', footer: 'Exported', watermark: 'data:image/png;base64,MARK' });
+    const size = /width="(\d+)" height="(\d+)"/.exec(svg);
+    const [width, height] = [Number(size?.[1]), Number(size?.[2])];
+    const mark = /<image href="data:image\/png;base64,MARK" x="(-?\d+)" y="(-?\d+)" width="(\d+)" height="(\d+)" opacity="([\d.]+)"/.exec(svg);
+    expect(mark, 'watermark').not.toBeNull();
+    const [x, y, w, h] = [Number(mark?.[1]), Number(mark?.[2]), Number(mark?.[3]), Number(mark?.[4])];
+    // Whole: never cropped by the page.
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(x + w).toBeLessThanOrEqual(width);
+    expect(y + h).toBeLessThanOrEqual(height);
+    // Large: it reaches (nearly) the edge in whichever direction runs out first — the page's
+    // width, or everything above the footer rule.
+    const rule = Number(/<line x1="\d+" y1="(\d+)"/.exec(svg)?.[1]);
+    expect(y + h).toBeLessThanOrEqual(rule);
+    expect(Math.max(w / width, h / rule)).toBeGreaterThan(0.9);
+    // In proportion, centred, and faint enough to read names over.
+    expect(w / h).toBeCloseTo(512 / 392, 1);
+    expect(x + w / 2).toBeCloseTo(width / 2, -1);
+    expect(Number(mark?.[5])).toBeLessThan(0.12);
+  });
+
+  it('shows a living person’s age, and a lifespan for someone who has died', () => {
+    const svg = treeSvg(graph, layout, { title: 'Sharma family', today });
+    expect(cardOf(svg, 'Ravi Sharma')).toMatch(/>Age (about )?\d+</);
+    expect(cardOf(svg, 'Ravi Sharma')).not.toContain('>b. ');
+    expect(svg).toContain('>1935–2005<');
+  });
+
+  it('draws a photo beside the name for whoever has one, and initials for everyone else', () => {
+    const svg = treeSvg(graph, layout, {
+      title: 'Sharma family',
+      photoOf: (personId) => (personId === people.ravi.id ? 'data:image/jpeg;base64,PHOTO' : null),
+    });
+    const ravi = cardOf(svg, 'Ravi Sharma');
+    expect(ravi).toMatch(/<image href="data:image\/jpeg;base64,PHOTO"[^>]*clip-path="url\(#kf-avatar\)"/);
+    expect(svg).toContain('<clipPath id="kf-avatar">');
+    expect((svg.match(/base64,PHOTO/g) ?? []).length).toBe(1);
+    // The photo sits left of the name, inside the card.
+    const photoX = Number(/<image href="data:image\/jpeg;base64,PHOTO" x="(\d+)"/.exec(ravi)?.[1]);
+    const nameX = Number(/<text x="(\d+)"[^>]*>Ravi Sharma</.exec(ravi)?.[1]);
+    expect(photoX).toBeLessThan(nameX);
+    // Someone without a photo gets their initials in the same place, so every card lines up.
+    const other = graph.people.find((person) => person.id !== people.ravi.id && person.firstName && person.lastName && !person.isPlaceholder);
+    const otherCard = cardOf(svg, [other?.firstName, other?.lastName].join(' '));
+    expect(otherCard).not.toContain('<image');
+    expect(otherCard).toContain(`>${(other?.firstName ?? '').charAt(0)}${(other?.lastName ?? '').charAt(0)}<`.toUpperCase());
+    expect((svg.match(/data-avatar/g) ?? []).length).toBe(layout.nodes.length);
+  });
+
+  it('prints a photo of someone who has died in grey, as the screen shows it', () => {
+    const deceased = graph.people.find((person) => person.lifeStatus === 'deceased' && person.firstName);
+    const svg = treeSvg(graph, layout, { title: 'Sharma family', photoOf: (personId) => (personId === deceased?.id ? 'data:image/jpeg;base64,GONE' : null) });
+    expect(svg).toMatch(/<image href="data:image\/jpeg;base64,GONE"[^>]*filter="url\(#kf-grey\)"/);
+  });
+
+  it('keeps a long name whole by taking a second line, and never runs past the card', () => {
+    const long = { ...graph, people: graph.people.map((person) => (person.id === people.ravi.id ? { ...person, firstName: 'Alexandria', lastName: 'Montgomery-Fitzgerald' } : person)) };
+    const svg = treeSvg(long, layout, { title: 'Sharma family', today, relationOf: () => 'First cousin twice removed' });
+    const start = svg.indexOf('>Alexandria<');
+    expect(start, 'first line').toBeGreaterThan(-1);
+    expect(svg).toContain('>Montgomery-Fitzgerald<');
+    const card = svg.slice(svg.lastIndexOf('<g transform="translate(', start), svg.indexOf('</g>', start));
+    const baselines = [...card.matchAll(/<text x="\d+" y="(\d+)"/g)].map((match) => Number(match[1]));
+    expect(Math.max(...baselines)).toBeLessThanOrEqual(112 - 8);
+    expect(new Set(baselines).size).toBe(baselines.length);
+    // The relationship is still there, on however many lines it needed.
+    expect(card.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).toContain('First cousin twice removed');
+  });
+});

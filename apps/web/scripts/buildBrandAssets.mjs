@@ -53,5 +53,10 @@ const full = path.join(sourceDir, 'ats-full.png');
 // a CSS mask, so they take the navy in daylight and a pale ink at night from one asset.
 // The mark: small in the app chrome, large and faint behind an export.
 await colourway(tree, BRAND_NAVY, 512, path.join(outDir, 'ats-mark.png'));
+// The same mark for paper (ADR 047). Behind a printed tree it is drawn across the whole page, where
+// 512 pixels turn to mush. The artwork ATS supplied is only 1,024 wide, so this is that artwork
+// enlarged two and a half times with a Lanczos filter: one ink with soft edges enlarges cleanly, though a
+// vector file from ATS would be better still. Fetched only when someone exports.
+await colourway(tree, BRAND_NAVY, 2560, path.join(outDir, 'ats-mark-print.png'));
 // The full lockup: sign-in, the public pages a family sees, and the corner of an export.
 await colourway(full, BRAND_NAVY, 900, path.join(outDir, 'ats-lockup.png'));
