@@ -20,6 +20,14 @@ describe('createShutdown', () => {
     expect(exit).toHaveBeenCalledWith(0);
   });
 
+  it('says that it is stopping and that it stopped, so the log on a host shows the signal arrived', async () => {
+    const log = vi.fn();
+    createShutdown({ close: async () => undefined, disconnect: async () => undefined, exit: vi.fn(), log })();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('Stopping'));
+    await settle();
+    expect(log).toHaveBeenLastCalledWith(expect.stringContaining('Stopped cleanly'));
+  });
+
   it('gives up after the timeout when a request will not finish', async () => {
     const exit = vi.fn();
     const log = vi.fn();

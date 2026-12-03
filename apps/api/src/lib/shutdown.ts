@@ -22,6 +22,7 @@ export function createShutdown(options: ShutdownOptions): () => void {
   return () => {
     if (started) return;
     started = true;
+    log('Stopping: letting the requests in flight finish.');
     const timer = setTimeout(() => {
       log(`Still busy after ${timeoutMs} ms; exiting anyway.`);
       exit(1);
@@ -31,6 +32,7 @@ export function createShutdown(options: ShutdownOptions): () => void {
       .then(
         () => {
           clearTimeout(timer);
+          log('Stopped cleanly.');
           exit(0);
         },
         (error: unknown) => {
