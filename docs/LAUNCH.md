@@ -14,8 +14,8 @@ State on 2026-12-02:
   bundle budget, search, the printable PDF, …). The first push failed to build because
   `@fastify/compress` was locked but missing from `apps/api/package.json`; `1751777` fixed it.
 - The site is live at **https://ats.myloving.family** (steps 4 and 6 done on 2026-12-02).
-- Render environment has `WEB_URL=https://ats.myloving.family`, `API_URL` (still the onrender URL), no `RECORDS_PASSPHRASE` (removed 2026-12-02 by the owner: members of a tree are colleagues), `SEED_EMAIL`, `SEED_PASSWORD`, `ALLOW_DEV_ADAPTERS=true`,
-  `LOCAL_STORAGE_DIR=/var/data/storage` and `LOCAL_STORAGE_PERSISTENT=true` on a 1 GB disk, no `S3_*`, no `SMTP_URL`/`MAIL_FROM`, no `SIGNUP_ALLOWLIST` (anyone may sign up — intended).
+- Render environment has `WEB_URL=https://ats.myloving.family`, `API_URL` (still the onrender URL), no `RECORDS_PASSPHRASE` (removed 2026-12-02 by the owner: members of a tree are colleagues), `SEED_EMAIL`, `SEED_PASSWORD`, no `ALLOW_DEV_ADAPTERS` (production mode since 2026-12-02),
+  `LOCAL_STORAGE_DIR=/var/data/storage` and `LOCAL_STORAGE_PERSISTENT=true` on a 1 GB disk, no `S3_*`, `SMTP_URL` (Resend) and `MAIL_FROM=Kinfolk <no-reply@ats.myloving.family>`, no `SIGNUP_ALLOWLIST` (anyone may sign up — intended).
 - The start command is `cd apps/api && exec node --import tsx src/server.ts`, so a deploy's stop
   signal reaches the server and it finishes requests in flight (the log says "Stopped cleanly.").
 - CI is green on `main` and Render deploys only after checks pass (set 2026-11-25). Step 1 is done.
@@ -97,6 +97,12 @@ Do **not** change `WEB_URL` yet — step 6.
 
 ## 5. Email
 
+**Done on 2026-12-02 with Resend**, sending domain `ats.myloving.family` (verified). Three records
+were added at Spaceship, all under `ats`: `TXT resend._domainkey.ats`, `CNAME send.ats` →
+`send.forge.rmta.net`, `CNAME rsend.ats` → `rsend.forge.rmta.net`. Resend's optional `_dmarc`
+record was left out: it sits on the root domain, which carries the company's Microsoft 365 mail.
+Still to do: step 5 below, a real message arriving in an inbox.
+
 **Who:** whoever administers the domain's DNS (step 4) and can create the provider account.
 Without this, password reset, access invitations and review links are written to a folder on the
 server and never delivered.
@@ -131,6 +137,9 @@ server and never delivered.
 
 ## 7. Production mode
 
+**Steps 1 and 2 done on 2026-12-02:** `ALLOW_DEV_ADAPTERS` is removed and the boot log has no PREVIEW
+block. The demo account stays, by the owner's decision.
+
 **Who:** anyone with the Render dashboard. Only after 3 and 5 are verified.
 
 1. Render → Environment → delete `ALLOW_DEV_ADAPTERS`. Deploy.
@@ -161,7 +170,7 @@ server and never delivered.
 - [x] `https://ats.myloving.family/api/health` → `{"status":"ok"}`; sign-in works there
 - [x] Photo upload survives a redeploy (disk)
 - [ ] Forgot-password email arrives; an invitation email arrives
-- [ ] Boot log shows no PREVIEW block; `ALLOW_DEV_ADAPTERS` absent
+- [x] Boot log shows no PREVIEW block; `ALLOW_DEV_ADAPTERS` absent
 - [x] `RECORDS_PASSPHRASE` removed by decision (2026-12-02)
 - [ ] Share link and review link open on the new hostname
 - [x] `.env.example` guard test committed

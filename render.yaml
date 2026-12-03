@@ -51,10 +51,15 @@ services:
         value: 'true'
       - key: NODE_ENV
         value: production
-      # This is a preview: no Google sign-in and no outbound email. The API prints what it is
-      # standing in for at boot.
-      - key: ALLOW_DEV_ADAPTERS
-        value: 'true'
+      # Production mode: no ALLOW_DEV_ADAPTERS, so the API refuses to start without storage and
+      # email. SMTP_URL is the email provider's address with its key: dashboard only.
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        value: Kinfolk <no-reply@ats.myloving.family>
+      # The nightly backup's key to the upload disk (ADR 045): dashboard only.
+      - key: BACKUP_TOKEN
+        sync: false
       - key: NODE_VERSION
         value: '22'
       - key: COREPACK_ENABLE_DOWNLOAD_PROMPT
