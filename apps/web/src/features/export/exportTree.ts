@@ -1,6 +1,6 @@
 import { toCalendarDay } from '@kinfolk/shared/dates/partialDate';
-import { planPages, type Paper } from '@kinfolk/shared/export/paginate';
-import { buildPdf, type PdfPage } from '@kinfolk/shared/export/pdf';
+import type { Paper } from '@kinfolk/shared/export/paginate';
+import { buildPdf } from '@kinfolk/shared/export/pdf';
 import { treeSvg } from '@kinfolk/shared/export/treeSvg';
 import { writeGedcom } from '@kinfolk/shared/gedcom/gedcom';
 import { writeCsv } from '@kinfolk/shared/import/csv';
@@ -69,7 +69,7 @@ function dataUrlToBytes(dataUrl: string): Uint8Array {
   return bytes;
 }
 
-const jpegOf = (canvas: HTMLCanvasElement) => dataUrlToBytes(canvas.toDataURL('image/jpeg', 0.92));
+const jpegOf = (canvas: HTMLCanvasElement) => dataUrlToBytes(canvas.toDataURL('image/jpeg', 0.94));
 
 const brandArtwork = new Map<string, Promise<string | null>>();
 
@@ -141,8 +141,16 @@ export interface ExportOptions {
 }
 
 const PNG_MAX_PIXELS = 8000;
-const PRINT_DPI = 200;
-const LABEL = { size: 9, gray: 0.35 };
+/** High print DPI so scaled-to-fit review sheets stay crisp when printed. */
+const PRINT_DPI = 300;
+
+/** Paper dimensions in PDF points (72 pt = 1 inch), short edge x long edge. */
+const PAPER_POINTS: Record<string, { short: number; long: number }> = {
+  letter: { short: 612, long: 792 },
+  a4: { short: 595.28, long: 841.89 },
+  tabloid: { short: 792, long: 1224 },
+  a3: { short: 841.89, long: 1190.55 },
+};
 
 /** Everything the export menu offers (SPEC §5.3). Each one downloads a real file. */
 export async function exportTree(format: ExportFormat, input: ExportInput, options: ExportOptions = {}): Promise<void> {
@@ -181,40 +189,46 @@ export async function exportTree(format: ExportFormat, input: ExportInput, optio
       return;
     }
 
-    const plan = planPages(width, height, { paper: options.paper ?? 'letter' });
-    const pixelsPerUnit = Math.min(2, (plan.scale / 72) * PRINT_DPI);
-    const footerY = plan.pageHeight - plan.marginPt + 4;
-    const pages: PdfPage[] = [];
-    if (plan.overview) {
-      const overview = plan.overview;
-      const canvas = paint(image, { sx: 0, sy: 0, sw: width, sh: height }, Math.min(pixelsPerUnit, 6000 / Math.max(width, height)));
-      pages.push({
-        width: plan.pageWidth,
-        height: plan.pageHeight,
-        images: [{ jpeg: jpegOf(canvas), pixelWidth: canvas.width, pixelHeight: canvas.height, x: overview.x, y: overview.y, width: overview.width, height: overview.height }],
-        rects: plan.tiles.map((tile) => ({ x: overview.x + tile.sx * overview.scale, y: overview.y + tile.sy * overview.scale, width: tile.sw * overview.scale, height: tile.sh * overview.scale, lineWidth: 0.75, gray: 0.45 })),
-        texts: [
-          ...plan.tiles.map((tile, index) => ({ x: overview.x + tile.sx * overview.scale + 5, y: overview.y + tile.sy * overview.scale + 13, size: 10, text: String(index + 1), gray: 0.25 })),
-          { x: plan.marginPt, y: footerY, ...LABEL, text: `${input.treeName} · overview of ${plan.tiles.length} sheets · the numbered boxes are the sheets that follow; neighbours overlap, so trim one edge and tape` },
-        ],
-      });
-    }
-    for (const tile of plan.tiles) {
-      const canvas = paint(image, tile, pixelsPerUnit);
-      pages.push({
-        width: plan.pageWidth,
-        height: plan.pageHeight,
-        images: [{ jpeg: jpegOf(canvas), pixelWidth: canvas.width, pixelHeight: canvas.height, x: tile.x, y: tile.y, width: tile.width, height: tile.height }],
-        rects: tile.label ? [{ x: tile.x, y: tile.y, width: tile.width, height: tile.height, lineWidth: 0.5, gray: 0.6 }] : [],
-        texts: tile.label
-          ? [
-              { x: plan.marginPt, y: footerY, ...LABEL, text: input.treeName },
-              { x: plan.pageWidth - plan.marginPt, y: footerY, ...LABEL, text: tile.label, align: 'right' },
-            ]
-          : [],
-      });
-    }
-    const pdf = buildPdf({ title: input.treeName, pages });
+    // Fit the ENTIRE family tree onto a single clean review sheet (no slicing or numbered cut lines).
+    const sheet = PAPER_POINTS[options.paper ?? 'letter'] ?? PAPER_POINTS.letter;
+    const landscape = width >= height;
+    const pageWidth = landscape ? sheet.long : sheet.short;
+    const pageHeight = landscape ? sheet.short : sheet.long;
+    const marginPt = 24;
+
+    const availableWidth = pageWidth - marginPt * 2;
+    const availableHeight = pageHeight - marginPt * 2;
+    const fitScale = Math.min(availableWidth / width, availableHeight / height);
+    const drawWidth = width * fitScale;
+    const drawHeight = height * fitScale;
+    const drawX = (pageWidth - drawWidth) / 2;
+    const drawY = (pageHeight - drawHeight) / 2;
+
+    const targetPixelsPerUnit = (fitScale / 72) * PRINT_DPI;
+    const maxAllowedScale = PNG_MAX_PIXELS / Math.max(width, height);
+    const pixelsPerUnit = Math.min(maxAllowedScale, Math.max(1.5, targetPixelsPerUnit));
+
+    const canvas = paint(image, { sx: 0, sy: 0, sw: width, sh: height }, pixelsPerUnit);
+    const pdf = buildPdf({
+      title: input.treeName,
+      pages: [
+        {
+          width: pageWidth,
+          height: pageHeight,
+          images: [
+            {
+              jpeg: jpegOf(canvas),
+              pixelWidth: canvas.width,
+              pixelHeight: canvas.height,
+              x: drawX,
+              y: drawY,
+              width: drawWidth,
+              height: drawHeight,
+            },
+          ],
+        },
+      ],
+    });
     downloadBlob(exportFilename(input.treeName, 'pdf'), new Blob([pdf.slice().buffer as ArrayBuffer], { type: 'application/pdf' }));
   } finally {
     release();
