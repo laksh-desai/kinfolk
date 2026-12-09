@@ -190,7 +190,8 @@ export async function exportTree(format: ExportFormat, input: ExportInput, optio
     }
 
     // Fit the ENTIRE family tree onto a single clean review sheet (no slicing or numbered cut lines).
-    const sheet = PAPER_POINTS[options.paper ?? 'letter'] ?? PAPER_POINTS.letter;
+    const fallbackSheet = { short: 612, long: 792 };
+    const sheet = PAPER_POINTS[options.paper ?? 'letter'] ?? PAPER_POINTS.letter ?? fallbackSheet;
     const landscape = width >= height;
     const pageWidth = landscape ? sheet.long : sheet.short;
     const pageHeight = landscape ? sheet.short : sheet.long;
