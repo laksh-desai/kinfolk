@@ -71,11 +71,6 @@ function dataUrlToBytes(dataUrl: string): Uint8Array {
 
 const jpegOf = (canvas: HTMLCanvasElement) => dataUrlToBytes(canvas.toDataURL('image/jpeg', 0.92));
 
-/**
- * The ATS artwork, as data URIs. An exported picture is rasterised from an SVG in an isolated
- * image, which may not reach back for a file, so the bytes have to travel inside it. Fetched
- * once per session, and an export still works without them.
- */
 const brandArtwork = new Map<string, Promise<string | null>>();
 
 function brandImage(path: string): Promise<string | null> {
@@ -97,14 +92,8 @@ function brandImage(path: string): Promise<string | null> {
   return pending;
 }
 
-/** Photos are drawn 44 units across and painted at up to two pixels a unit; this leaves room to spare. */
 const PHOTO_PIXELS = 176;
 
-/**
- * One person's photo as a small JPEG data URI, or null if it cannot be had. The stored photo is
- * 512 pixels square; sixty of those inside one SVG is megabytes the page then has to decode, for
- * a picture printed under an inch wide.
- */
 async function photoDataUri(url: string): Promise<string | null> {
   try {
     const response = await fetch(url, { credentials: 'include' });
@@ -117,19 +106,16 @@ async function photoDataUri(url: string): Promise<string | null> {
     if (!context) return null;
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, PHOTO_PIXELS, PHOTO_PIXELS);
-    // Cover the square from the middle, as the card on screen does.
     const side = Math.min(bitmap.width, bitmap.height);
     context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, PHOTO_PIXELS, PHOTO_PIXELS);
     bitmap.close();
     return canvas.toDataURL('image/jpeg', 0.9);
   } catch {
-    // A photo that will not load is not a reason to refuse the export: that card gets initials.
     return null;
   }
 }
 
-/** Every photo in the tree, a few at a time so a large family does not open sixty requests at once. */
-async function loadPhotos(people: ReadonlyArray<{ id: string; photoUrl: string | null }>): Promise<Map<string, string>> {
+async function loadPhotos(people: ReadonlyArray<{ id: string; photoUrl: string | null }>): Promise> {
   const photos = new Map<string, string>();
   const waiting = people.filter((person): person is { id: string; photoUrl: string } => Boolean(person.photoUrl));
   const worker = async () => {
@@ -154,9 +140,7 @@ export interface ExportOptions {
   paper?: Paper;
 }
 
-/** The whole picture on one bitmap, its long edge capped so a 500-person tree doesn't ask for a 90,000px canvas. */
 const PNG_MAX_PIXELS = 8000;
-/** Sheets print at about this resolution; more only makes the file heavier. */
 const PRINT_DPI = 200;
 const LABEL = { size: 9, gray: 0.35 };
 
@@ -171,18 +155,18 @@ export async function exportTree(format: ExportFormat, input: ExportInput, optio
     return;
   }
 
-  // The mark is drawn across the whole page, so it comes from the large print file; the small
-  // one stands in if that cannot be fetched (ADR 047).
   const [printMark, logo, photos] = await Promise.all([brandImage('/brand/ats-mark-print.png'), brandImage('/brand/ats-lockup.png'), loadPhotos(input.graph.people)]);
   const watermark = printMark ?? (await brandImage('/brand/ats-mark.png'));
-  // Ages, as on screen, at the owner's request (ADR 047, superseding ADR 043's years): the date
-  // in the footer says when those ages were true.
+  const now = new Date();
+  const monthLabel = now.toLocaleDateString('en-US', { month: 'long' });
+  const yearLabel = String(now.getFullYear());
+
   const svg = treeSvg(input.graph, input.layout, {
     title: input.treeName,
     relationOf: input.relationOf,
-    footer: `Exported ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`,
+    footer: `${monthLabel}\n${yearLabel}`,
     confidential: 'CONFIDENTIAL',
-    today: toCalendarDay(new Date()),
+    today: toCalendarDay(now),
     photoOf: (personId) => photos.get(personId) ?? null,
     ...(watermark ? { watermark } : {}),
     ...(logo ? { logo } : {}),
@@ -197,8 +181,6 @@ export async function exportTree(format: ExportFormat, input: ExportInput, optio
       return;
     }
 
-    // A document of sheets: the whole tree on one page first when there are several, then each
-    // sheet at a scale where every name is legible, drawn straight from the SVG so it stays sharp.
     const plan = planPages(width, height, { paper: options.paper ?? 'letter' });
     const pixelsPerUnit = Math.min(2, (plan.scale / 72) * PRINT_DPI);
     const footerY = plan.pageHeight - plan.marginPt + 4;
@@ -223,7 +205,6 @@ export async function exportTree(format: ExportFormat, input: ExportInput, optio
         width: plan.pageWidth,
         height: plan.pageHeight,
         images: [{ jpeg: jpegOf(canvas), pixelWidth: canvas.width, pixelHeight: canvas.height, x: tile.x, y: tile.y, width: tile.width, height: tile.height }],
-        // A hairline round the printed area is the cutting guide.
         rects: tile.label ? [{ x: tile.x, y: tile.y, width: tile.width, height: tile.height, lineWidth: 0.5, gray: 0.6 }] : [],
         texts: tile.label
           ? [
@@ -234,7 +215,6 @@ export async function exportTree(format: ExportFormat, input: ExportInput, optio
       });
     }
     const pdf = buildPdf({ title: input.treeName, pages });
-    // Copy into a plain ArrayBuffer: a Uint8Array view isn't a BlobPart under this lib target.
     downloadBlob(exportFilename(input.treeName, 'pdf'), new Blob([pdf.slice().buffer as ArrayBuffer], { type: 'application/pdf' }));
   } finally {
     release();

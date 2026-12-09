@@ -1,3 +1,4 @@
+import type { TreeSummaryDto } from '@kinfolk/shared/schemas/tree';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
@@ -8,6 +9,7 @@ import { LoadingRegion } from '../../components/LoadingRegion';
 import { Skeleton } from '../../components/Skeleton';
 import { cx } from '../../lib/cx';
 import { useCurrentUser } from '../auth/sessionQuery';
+import { DeleteTreeDialog } from '../tree/header/DeleteTreeDialog';
 import { findTrees, TREE_SORTS, type TreeSort } from './findTrees';
 import { Inbox } from './Inbox';
 import { NewTreeDialog } from './NewTreeDialog';
@@ -21,6 +23,7 @@ import { treesQuery } from './treesApi';
 export function Component() {
   const user = useCurrentUser();
   const [creating, setCreating] = useState(false);
+  const [deletingTree, setDeletingTree] = useState<TreeSummaryDto | null>(null);
   const trees = useQuery(treesQuery);
   const searchId = useId();
   const [query, setQuery] = useState('');
@@ -130,7 +133,7 @@ export function Component() {
                 </h2>
                 <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {owned.map((tree) => (
-                    <TreeCard key={tree.id} tree={tree} />
+                    <TreeCard key={tree.id} tree={tree} onDelete={setDeletingTree} />
                   ))}
                 </ul>
               </section>
@@ -151,6 +154,16 @@ export function Component() {
         )}
       </div>
       <NewTreeDialog open={creating} onOpenChange={setCreating} />
+      {deletingTree ? (
+        <DeleteTreeDialog
+          tree={deletingTree}
+          peopleCount={deletingTree.peopleCount}
+          open={Boolean(deletingTree)}
+          onOpenChange={(open) => {
+            if (!open) setDeletingTree(null);
+          }}
+        />
+      ) : null}
     </main>
   );
 }

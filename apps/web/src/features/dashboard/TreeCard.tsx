@@ -1,15 +1,23 @@
 import type { TreeSummaryDto } from '@kinfolk/shared/schemas/tree';
 import { Link } from 'react-router-dom';
 import { Avatar } from '../../components/Avatar';
+import { Icon } from '../../components/Icon';
 import { Pill } from '../../components/Pill';
 import { StatusBadge } from '../../components/StatusBadge';
 import { relativeTime } from '../../lib/relativeTime';
 
 const ROLE_WORD = { owner: null, editor: 'Editor', viewer: 'Viewer', reviewer: 'Reviewer' } as const;
 
-/** One tree on the dashboard: the whole card opens it; details are text, never colour alone. */
-export function TreeCard({ tree }: { tree: TreeSummaryDto }) {
+interface TreeCardProps {
+  tree: TreeSummaryDto;
+  onDelete?: (tree: TreeSummaryDto) => void;
+}
+
+/** One tree on the dashboard: the whole card opens it; owners can also delete accidental trees directly. */
+export function TreeCard({ tree, onDelete }: TreeCardProps) {
   const role = ROLE_WORD[tree.role];
+  const canDelete = tree.role === 'owner' && Boolean(onDelete);
+
   return (
     <li className="relative flex min-w-0 flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-card focus-within:ring-4 focus-within:ring-accent/30 hover:border-accent">
       <div className="flex min-w-0 items-start gap-3">
@@ -24,6 +32,21 @@ export function TreeCard({ tree }: { tree: TreeSummaryDto }) {
             {tree.peopleCount} {tree.peopleCount === 1 ? 'person' : 'people'}
           </p>
         </div>
+        {canDelete ? (
+          <button
+            type="button"
+            aria-label={`Delete ${tree.name}`}
+            title={`Delete ${tree.name}`}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onDelete?.(tree);
+            }}
+            className="relative z-10 -mr-2 -mt-1 inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-sunken hover:text-danger focus:outline-none focus:ring-2 focus:ring-accent"
+          >
+            <Icon name="trash" />
+          </button>
+        ) : null}
       </div>
       {tree.description ? <p className="line-clamp-2 text-base text-ink-muted">{tree.description}</p> : null}
       <div className="mt-auto flex flex-wrap items-center gap-2 text-sm">

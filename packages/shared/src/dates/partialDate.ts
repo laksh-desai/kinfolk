@@ -19,6 +19,24 @@ export function formatPartialDate(date: PartialDate, style: 'short' | 'long' = '
   return `${date.approximate ? 'c. ' : ''}${head ? `${head} ` : ''}${date.year}`;
 }
 
+/** "01/03/1979" when full, "01/1979" when month+year, "1979" when year-only. */
+export function formatNumericDate(date: PartialDate | null | undefined, fallbackYear?: number | null): string | null {
+  const resolved = date ?? (fallbackYear ? { year: fallbackYear, month: null, day: null, approximate: false } : null);
+  if (!resolved) return null;
+  const prefix = resolved.approximate ? 'c. ' : '';
+  const yyyy = String(resolved.year);
+  if (resolved.month !== null && resolved.day !== null) {
+    const mm = String(resolved.month).padStart(2, '0');
+    const dd = String(resolved.day).padStart(2, '0');
+    return `${prefix}${mm}/${dd}/${yyyy}`;
+  }
+  if (resolved.month !== null) {
+    const mm = String(resolved.month).padStart(2, '0');
+    return `${prefix}${mm}/${yyyy}`;
+  }
+  return `${prefix}${yyyy}`;
+}
+
 function yearText(date: PartialDate): string {
   return `${date.approximate ? 'c. ' : ''}${date.year}`;
 }

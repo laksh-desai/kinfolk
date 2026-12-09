@@ -1,5 +1,5 @@
-import { cardLabel, lifespanLabel, type CalendarDay } from '../dates/partialDate';
-import type { LayoutResult } from '../layout/layoutTypes';
+import { ageOn, cardLabel, formatNumericDate, lifespanLabel, type CalendarDay } from '../dates/partialDate';
+import type { LayoutNode, LayoutResult } from '../layout/layoutTypes';
 import type { GraphPerson, GraphShape } from '../schemas/graph';
 
 export interface TreeSvgOptions {
@@ -17,21 +17,20 @@ export interface TreeSvgOptions {
   logo?: string;
   /** Today, so cards read the same age they do on screen. Without it they show dates. */
   today?: CalendarDay;
-  /** Person → their photo as a data URI, drawn beside the name. Null draws their initials. */
+  /** Person → their photo as a data URI, drawn beside the name. Null draws silhouette. */
   photoOf?: (personId: string) => string | null;
 }
 
-/** Ink, paper, and the two colours that mark a person's gender — the app's palette on paper. */
-const INK = '#0f1829';
-const MUTED = '#46536b';
-const LINE = '#d3dae5';
-const EDGE = '#67728a';
-const NAVY = '#102a5e';
+/** Classic ATS print palette + updated gender fills. */
+const INK = '#1e2430';
+const MUTED = '#374151';
+const BORDER = '#2b3240';
+const SILHOUETTE = '#3b3838';
 const TINT: Record<string, string> = {
-  male: '#17458c',
-  female: '#8d2a63',
-  other: '#102a5e',
-  unknown: '#102a5e',
+  male: '#89CFF0',
+  female: '#FE8F8E',
+  other: '#d6dde8',
+  unknown: '#d6dde8',
 };
 
 const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -41,20 +40,11 @@ const truncate = (value: string, max: number) => (value.length > max ? `${value.
 /** The ATS tree's proportions, as trimmed by `buildBrandAssets.mjs`. */
 const MARK_ASPECT = 512 / 392;
 /** How much of the page the watermark may take, in whichever direction runs out first. */
-const MARK_FILL = 0.94;
+const MARK_FILL = 0.92;
 
-/** The round picture at the left of every card: the same place and size the screen gives it. */
-const AVATAR = { x: 14, y: 12, size: 44 };
-const TEXT_X = AVATAR.x + AVATAR.size + 10;
-/** A line of a name at 16px beside the picture, and the longest single word kept whole at 12px. */
-const NAME_CHARS = 17;
-const NAME_LONGEST = 22;
+const NAME_CHARS = 18;
+const NAME_LONGEST = 24;
 
-/**
- * Breaks text at spaces over at most `maxLines` lines of about `perLine` characters. One word
- * longer than a line is kept whole up to `longest` characters — the caller sets it smaller —
- * and cut with an ellipsis past that, as is whatever will not fit on the last line.
- */
 function wrap(text: string, perLine: number, maxLines: number, longest = perLine): string[] {
   const lines: string[] = [];
   let current = '';
@@ -72,31 +62,110 @@ function wrap(text: string, perLine: number, maxLines: number, longest = perLine
   return kept.map((line, index) => truncate(line, index === maxLines - 1 && lines.length > maxLines ? perLine : Math.max(perLine, longest)));
 }
 
-function initialsOf(person: GraphPerson): string {
-  if (person.isPlaceholder && !person.firstName) return '?';
-  const letters = [person.firstName, person.lastName].map((part) => (part ?? '').trim().charAt(0)).join('');
-  return (letters || '?').toUpperCase();
+function formatPrintHeading(rawTitle: string): string {
+  const trimmed = rawTitle.trim();
+  if (!trimmed) return 'FAMILY TREE';
+  const upper = trimmed.toUpperCase();
+  if (upper.includes('FAMILY TREE')) return upper.startsWith('THE ') ? upper : `THE ${upper}`;
+  const withoutFamily = upper.replace(/\s+FAMILY$/, '');
+  return withoutFamily.startsWith('THE ') ? `${withoutFamily} FAMILY TREE` : `THE ${withoutFamily} FAMILY TREE`;
 }
 
-const DASH: Record<string, string> = { solid: '', dashed: ' stroke-dasharray="8 6"', dotted: ' stroke-dasharray="2 5"' };
+function exportAgeLine(person: GraphPerson, today?: CalendarDay): string | null {
+  if (!today) return lifespanLabel(person);
+  if (person.lifeStatus !== 'deceased') {
+    const birth = person.birthDate ?? (person.birthYear ? { year: person.birthYear, month: null, day: null, approximate: false } : null);
+    if (birth) {
+      const age = ageOn(birth, today);
+      if (age) return age.exact ? `Age ${age.years}` : `Age ~${age.years}`;
+    }
+  }
+  return cardLabel(person, today);
+}
+
+const DASH: Record<string, string> = { solid: '', dashed: ' stroke-dasharray="7 5"', dotted: ' stroke-dasharray="2 4"' };
+
+/** Head-and-shoulders portrait silhouette centered inside a `w x h` box. */
+function silhouetteSvg(x: number, y: number, w: number, h: number): string {
+  const cx = x + w / 2;
+  const scale = Math.min(w, h);
+  const headR = scale * 0.165;
+  const headCy = y + h * 0.37;
+  const neckW = scale * 0.11;
+  const shoulderTop = headCy + headR * 1.15;
+  const bottomY = y + h * 0.84;
+  const halfBust = w * 0.36;
+  const d = [
+    `M ${(cx - halfBust).toFixed(1)} ${bottomY.toFixed(1)}`,
+    `L ${(cx - halfBust).toFixed(1)} ${(bottomY - scale * 0.08).toFixed(1)}`,
+    `C ${(cx - halfBust).toFixed(1)} ${(shoulderTop + scale * 0.05).toFixed(1)}, ${(cx - neckW).toFixed(1)} ${(shoulderTop + scale * 0.04).toFixed(1)}, ${(cx - neckW).toFixed(1)} ${(headCy + headR * 0.85).toFixed(1)}`,
+    `L ${(cx + neckW).toFixed(1)} ${(headCy + headR * 0.85).toFixed(1)}`,
+    `C ${(cx + neckW).toFixed(1)} ${(shoulderTop + scale * 0.04).toFixed(1)}, ${(cx + halfBust).toFixed(1)} ${(shoulderTop + scale * 0.05).toFixed(1)}, ${(cx + halfBust).toFixed(1)} ${(bottomY - scale * 0.08).toFixed(1)}`,
+    `L ${(cx + halfBust).toFixed(1)} ${bottomY.toFixed(1)}`,
+    'Z',
+  ].join(' ');
+  return [
+    `<ellipse cx="${cx.toFixed(1)}" cy="${headCy.toFixed(1)}" rx="${(headR * 0.88).toFixed(1)}" ry="${(headR * 1.05).toFixed(1)}" fill="${SILHOUETTE}"/>`,
+    `<path d="${d}" fill="${SILHOUETTE}"/>`,
+  ].join('');
+}
+
+/** Finds partner node pairs belonging to a union so an outer couple frame can wrap adjacent partners. */
+function findUnionPartnerBoxes(
+  graph: GraphShape<GraphPerson>,
+  nodesByPerson: Map<string, LayoutNode>,
+): Map<string, { x: number; y: number; width: number; height: number }> {
+  const boxes = new Map<string, { x: number; y: number; width: number; height: number }>();
+  const unionRecords = (graph as unknown as { unions?: ReadonlyArray<{ id: string; partnerAId?: string; partnerBId?: string | null; person1Id?: string; person2Id?: string | null }> }).unions ?? [];
+  const pad = 10;
+  for (const u of unionRecords) {
+    const idA = u.partnerAId ?? u.person1Id;
+    const idB = u.partnerBId ?? u.person2Id;
+    if (!idA || !idB) continue;
+    const nodeA = nodesByPerson.get(idA);
+    const nodeB = nodesByPerson.get(idB);
+    if (!nodeA || !nodeB) continue;
+    // Only draw the outer couple frame when the two partners sit on the same generation row and next to each other.
+    if (Math.abs(nodeA.y - nodeB.y) > 20) continue;
+    const left = Math.min(nodeA.x, nodeB.x);
+    const right = Math.max(nodeA.x + nodeA.width, nodeB.x + nodeB.width);
+    if (right - left > (nodeA.width + nodeB.width) * 1.65) continue;
+    const top = Math.min(nodeA.y, nodeB.y);
+    const bottom = Math.max(nodeA.y + nodeA.height, nodeB.y + nodeB.height);
+    boxes.set(u.id, {
+      x: left - pad,
+      y: top - pad,
+      width: right - left + pad * 2,
+      height: bottom - top + pad * 2,
+    });
+  }
+  return boxes;
+}
 
 /**
- * The tree as a standalone SVG for export (SPEC §5.3): the same geometry the canvas draws, in a
- * file that opens anywhere. Pure — no DOM — so it runs in tests and on a server too.
+ * The tree as a standalone SVG for export (SPEC §5.3), styled after the classic ATS family tree print sheet.
  */
 export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: LayoutResult, options: TreeSvgOptions): string {
-  const padding = options.padding ?? 48;
-  // A family tree exports many times wider than a screen, and 13px type on a 7,000px page is
-  // invisible. The title and the footer grow with the page so they stay small but legible.
-  const scale = Math.min(4, Math.max(1, Math.round((Math.max(layout.bounds.width, 320) / 1600) * 2) / 2));
-  const headerHeight = Math.round(72 * scale);
+  const padding = options.padding ?? 64;
+  const baseWidth = Math.max(layout.bounds.width, 680);
+  const scale = Math.min(4, Math.max(1, Math.round((baseWidth / 1400) * 2) / 2));
+  const headerHeight = Math.round(92 * scale);
   const hasFooter = Boolean(options.footer || options.confidential || options.logo);
-  const footerHeight = hasFooter ? Math.round(56 * scale) : 0;
-  const width = Math.max(layout.bounds.width, 320) + padding * 2;
-  const height = layout.bounds.height + padding * 2 + headerHeight + footerHeight;
+  const footerHeight = hasFooter ? Math.round(72 * scale) : 0;
+
+  const contentSpan = layout.bounds.width;
+  const innerWidth = Math.max(contentSpan, 680);
+  const width = innerWidth + padding * 2;
+  const minInnerHeight = Math.round(innerWidth * 0.56);
+  const treeVerticalPad = Math.max(0, Math.round((minInnerHeight - layout.bounds.height) / 2));
+  const height = Math.max(layout.bounds.height, minInnerHeight) + padding * 2 + headerHeight + footerHeight;
+
   const people = new Map(graph.people.map((person) => [person.id, person]));
-  const offsetX = padding - layout.bounds.x;
-  const offsetY = padding + headerHeight - layout.bounds.y;
+  const nodesByPerson = new Map(layout.nodes.map((node) => [node.personId, node]));
+  const offsetX = Math.round((width - contentSpan) / 2 - layout.bounds.x);
+  const offsetY = Math.round(padding + headerHeight + treeVerticalPad - layout.bounds.y);
+
+  const heading = formatPrintHeading(options.title);
 
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(width)}" height="${Math.round(height)}" viewBox="0 0 ${Math.round(width)} ${Math.round(height)}" font-family="Segoe UI, Helvetica, Arial, sans-serif">`,
@@ -104,118 +173,169 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     `<rect width="100%" height="100%" fill="#ffffff"/>`,
   ];
 
-  // The ATS tree, centred and faint behind the family: visible on the page, never in the way
-  // of a name. Drawn before the tree so every card and connector sits on top of it.
+  // Classic ATS tree silhouette watermark behind the diagram.
   if (options.watermark) {
-    // As large as the page allows without cropping it: the limit is the height on a wide tree
-    // and the width on a tall one.
     const roomWidth = width * MARK_FILL;
-    // Behind the title as well: the title is dark type on a faint mark, and the band it sits in
-    // is a fifth of a wide page that the mark would otherwise never reach.
-    const roomHeight = (height - footerHeight) * MARK_FILL;
+    const roomHeight = (height - footerHeight * 0.35) * MARK_FILL;
     const markWidth = Math.min(roomWidth, roomHeight * MARK_ASPECT);
     const markHeight = markWidth / MARK_ASPECT;
     parts.push(
-      `<image href="${options.watermark}" x="${Math.round((width - markWidth) / 2)}" y="${Math.round((height - footerHeight - markHeight) / 2)}" width="${Math.round(markWidth)}" height="${Math.round(markHeight)}" opacity="0.07" preserveAspectRatio="xMidYMid meet"/>`,
+      `<image href="${options.watermark}" x="${Math.round((width - markWidth) / 2)}" y="${Math.round((height - markHeight) / 2)}" width="${Math.round(markWidth)}" height="${Math.round(markHeight)}" opacity="0.22" preserveAspectRatio="xMidYMid meet"/>`,
     );
   }
 
-  // One circle to cut every photo round, and one filter to grey a photo of someone who has died.
-  // Each card is drawn in its own translated group, so the same shape serves them all.
+  // Filter for deceased portraits + downward arrow marker for parent-to-child lines.
   parts.push(
-    `<defs><clipPath id="kf-avatar"><circle cx="${AVATAR.x + AVATAR.size / 2}" cy="${AVATAR.y + AVATAR.size / 2}" r="${AVATAR.size / 2}"/></clipPath>`,
-    `<filter id="kf-grey"><feColorMatrix type="saturate" values="0"/></filter></defs>`,
+    `<defs>`,
+    `<filter id="kf-grey"><feColorMatrix type="saturate" values="0"/></filter>`,
+    `<marker id="kf-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">`,
+    `<path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="${BORDER}"/>`,
+    `</marker>`,
+    `</defs>`,
   );
 
+  // Centered uppercase family tree title at top.
   parts.push(
-    `<text x="${padding}" y="${Math.round(padding + 8 * scale)}" font-size="${Math.round(28 * scale)}" font-weight="600" fill="${INK}">${escape(options.title)}</text>`,
-    `<g transform="translate(${Math.round(offsetX)} ${Math.round(offsetY)})">`,
+    `<text x="${Math.round(width / 2)}" y="${Math.round(padding + 26 * scale)}" font-size="${Math.round(26 * scale)}" font-weight="700" letter-spacing="${(1.2 * scale).toFixed(1)}" text-anchor="middle" fill="${INK}">${escape(heading)}</text>`,
+    `<g transform="translate(${offsetX} ${offsetY})">`,
   );
 
+  // Outer rectangular frames around married/partnered couples.
+  const coupleBoxes = findUnionPartnerBoxes(graph, nodesByPerson);
+  for (const box of coupleBoxes.values()) {
+    parts.push(
+      `<rect x="${Math.round(box.x)}" y="${Math.round(box.y)}" width="${Math.round(box.width)}" height="${Math.round(box.height)}" fill="none" stroke="${BORDER}" stroke-width="1.4"/>`,
+    );
+  }
+
+  // Union lines (drawn only when not already enclosed by an outer couple box, or when dashed/divorced).
   for (const union of layout.unions) {
+    const unionId = (union as { unionId?: string; id?: string }).unionId ?? (union as { id?: string }).id ?? '';
+    if (coupleBoxes.has(unionId) && union.style === 'solid') continue;
     if (union.path.length > 1) {
       const points = union.path.map((point) => `${Math.round(point.x)},${Math.round(point.y)}`).join(' ');
-      parts.push(`<polyline points="${points}" fill="none" stroke="${EDGE}" stroke-width="2.5"${DASH[union.style] ?? ''}/>`);
+      parts.push(`<polyline points="${points}" fill="none" stroke="${BORDER}" stroke-width="1.6"${DASH[union.style] ?? ''}/>`);
     }
   }
+
+  // Orthogonal parent-to-child edges with downward arrowheads.
   for (const edge of layout.edges) {
-    const points = edge.path.map((point) => `${Math.round(point.x)},${Math.round(point.y)}`).join(' ');
-    parts.push(`<polyline points="${points}" fill="none" stroke="${EDGE}" stroke-width="2"${DASH[edge.style] ?? ''}/>`);
+    const adjusted = edge.path.map((pt, idx) => {
+      // If starting between a boxed couple, start cleanly at the bottom edge of the outer couple box.
+      if (idx === 0) {
+        for (const box of coupleBoxes.values()) {
+          if (pt.x >= box.x && pt.x <= box.x + box.width && pt.y >= box.y && pt.y <= box.y + box.height) {
+            return { x: pt.x, y: box.y + box.height };
+          }
+        }
+      }
+      return pt;
+    });
+    const points = adjusted.map((point) => `${Math.round(point.x)},${Math.round(point.y)}`).join(' ');
+    parts.push(`<polyline points="${points}" fill="none" stroke="${BORDER}" stroke-width="1.6" marker-end="url(#kf-arrow)"${DASH[edge.style] ?? ''}/>`);
   }
 
+  // Person cards: white info panel on the left, gender-colored portrait/silhouette panel on the right.
   for (const node of layout.nodes) {
     const person = people.get(node.personId);
     if (!person) continue;
+    const cardW = Math.round(node.width);
+    const cardH = Math.round(node.height);
+    const portraitW = Math.min(Math.round(cardH * 0.88), Math.round(cardW * 0.31));
+    const textW = cardW - portraitW;
+    const textCenterX = Math.round(textW / 2);
+
     const fullName = [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || 'Unnamed person';
-    const years = options.today ? cardLabel(person, options.today) : lifespanLabel(person);
+    const ageText = exportAgeLine(person, options.today);
+    const birthText = formatNumericDate(person.birthDate, person.birthYear);
     const relation = options.relationOf?.(person.id) ?? null;
     const deceased = person.lifeStatus === 'deceased';
-    const tint = TINT[person.gender] ?? NAVY;
+    const panelTint = TINT[person.gender] ?? TINT.unknown;
     const photo = options.photoOf?.(person.id) ?? null;
-    const centre = { x: AVATAR.x + AVATAR.size / 2, y: AVATAR.y + AVATAR.size / 2 };
+    const clipId = `kf-photo-${escape(person.id.replace(/[^a-zA-Z0-9_-]/g, '_'))}`;
 
-    // What fits beside the picture: about 17 characters of a name and 22 of smaller type. A
-    // card has room for five lines, so a long name or relationship takes a second one before
-    // anything is cut — but never both at the cost of running off the bottom.
-    const room = Math.max(3, Math.floor((node.height - 20) / 18));
-    // A single long word (a double-barrelled surname) stays whole in smaller type, down to 12px.
     let nameLines = wrap(fullName, NAME_CHARS, 2, NAME_LONGEST);
-    let relationLines = relation ? wrap(relation, 22, 2) : [];
-    const used = () => nameLines.length + (years ? 1 : 0) + relationLines.length;
-    if (used() > room && relationLines.length > 1) relationLines = wrap(relation ?? '', 22, 1);
-    if (used() > room && nameLines.length > 1) nameLines = wrap(fullName, NAME_CHARS, 1);
+    const detailLines: string[] = [];
+    if (ageText) detailLines.push(ageText);
+    if (birthText && birthText !== ageText) detailLines.push(birthText);
+    if (relation && detailLines.length < 2) detailLines.push(truncate(relation, 22));
+
+    if (nameLines.length + detailLines.length > 4 && nameLines.length > 1) {
+      nameLines = wrap(fullName, NAME_CHARS, 1, NAME_LONGEST);
+    }
 
     parts.push(
       `<g transform="translate(${Math.round(node.x)} ${Math.round(node.y)})">`,
-      `<rect width="${Math.round(node.width)}" height="${Math.round(node.height)}" rx="12" fill="${deceased ? '#eef1f6' : '#ffffff'}" stroke="${person.isPlaceholder ? '#9aa6bb' : LINE}" stroke-width="2"${person.isPlaceholder ? ' stroke-dasharray="6 5"' : ''}/>`,
-      // A slim bar in the person's colour: blue for men, pink for women (ADR 033).
-      `<rect x="2" y="12" width="5" height="${Math.round(node.height) - 24}" rx="2.5" fill="${tint}"${deceased ? ' opacity="0.55"' : ''}/>`,
+      // Left info compartment
+      `<rect x="0" y="0" width="${cardW}" height="${cardH}" fill="${deceased ? '#f3f4f6' : '#ffffff'}" stroke="${BORDER}" stroke-width="1.5"${person.isPlaceholder ? ' stroke-dasharray="6 4"' : ''}/>`,
+      // Right gender-colored portrait compartment (#89CFF0 male, #FE8F8E female)
+      `<rect x="${textW}" y="0" width="${portraitW}" height="${cardH}" fill="${panelTint}"${deceased ? ' fill-opacity="0.65"' : ''} stroke="${BORDER}" stroke-width="1.5"/>`,
     );
+
     if (photo) {
       parts.push(
-        `<image href="${photo}" x="${AVATAR.x}" y="${AVATAR.y}" width="${AVATAR.size}" height="${AVATAR.size}" preserveAspectRatio="xMidYMid slice" clip-path="url(#kf-avatar)"${deceased ? ' filter="url(#kf-grey)"' : ''}/>`,
-        `<circle data-avatar="photo" cx="${centre.x}" cy="${centre.y}" r="${AVATAR.size / 2}" fill="none" stroke="${LINE}" stroke-width="1.5"/>`,
+        `<clipPath id="${clipId}"><rect x="${textW + 1}" y="1" width="${portraitW - 2}" height="${cardH - 2}"/></clipPath>`,
+        `<image data-avatar="photo" href="${photo}" x="${textW + 1}" y="1" width="${portraitW - 2}" height="${cardH - 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"${deceased ? ' filter="url(#kf-grey)"' : ''}/>`,
       );
     } else {
-      parts.push(
-        `<circle data-avatar="initials" cx="${centre.x}" cy="${centre.y}" r="${AVATAR.size / 2}" fill="${person.isPlaceholder ? '#ffffff' : tint}" fill-opacity="${person.isPlaceholder ? 1 : 0.12}" stroke="${person.isPlaceholder ? '#9aa6bb' : 'none'}" stroke-width="1.5"${person.isPlaceholder ? ' stroke-dasharray="4 4"' : ''}/>`,
-        `<text x="${centre.x}" y="${centre.y + 6}" font-size="16" font-weight="600" text-anchor="middle" fill="${person.isPlaceholder ? MUTED : tint}">${escape(initialsOf(person))}</text>`,
-      );
+      parts.push(`<g data-avatar="silhouette">${silhouetteSvg(textW, 0, portraitW, cardH)}</g>`);
     }
-    let baseline = 28;
+
+    // Vertically center the lines inside the left compartment: Name -> Age -> Birthdate.
+    const nameLineH = 16;
+    const detailLineH = 15;
+    const totalTextH = nameLines.length * nameLineH + detailLines.length * detailLineH;
+    let baseline = Math.max(18, Math.round((cardH - totalTextH) / 2) + 12);
+
     for (const line of nameLines) {
-      const size = line.length > NAME_CHARS ? Math.max(12, Math.floor((16 * NAME_CHARS) / line.length)) : 16;
-      parts.push(`<text x="${TEXT_X}" y="${baseline}" font-size="${size}" font-weight="600" fill="${INK}">${escape(line)}</text>`);
-      baseline += 19;
+      const size = line.length > NAME_CHARS ? Math.max(11, Math.floor((13.5 * NAME_CHARS) / line.length)) : 13.5;
+      parts.push(
+        `<text x="${textCenterX}" y="${baseline}" font-size="${size}" font-weight="700" text-anchor="middle" fill="${INK}">${escape(line)}</text>`,
+      );
+      baseline += nameLineH;
     }
-    if (years) {
-      parts.push(`<text x="${TEXT_X}" y="${baseline}" font-size="13" fill="${MUTED}">${escape(years)}</text>`);
-      baseline += 17;
-    }
-    for (const line of relationLines) {
-      parts.push(`<text x="${TEXT_X}" y="${baseline}" font-size="13" fill="${NAVY}">${escape(line)}</text>`);
-      baseline += 16;
-    }
+
+    detailLines.forEach((line, idx) => {
+      const isAge = idx === 0 && Boolean(ageText);
+      parts.push(
+        `<text x="${textCenterX}" y="${baseline}" font-size="12.5" font-weight="${isAge ? '600' : '500'}" text-anchor="middle" fill="${isAge ? INK : MUTED}">${escape(line)}</text>`,
+      );
+      baseline += detailLineH;
+    });
+
     parts.push('</g>');
   }
 
   parts.push('</g>');
 
-  // The foot of every export: when it was made, that it is confidential, and whose it is.
+  // Classic ATS print footer: Month/Year on bottom-left, CONFIDENTIAL bottom-center, ATS lockup bottom-right.
   if (hasFooter) {
-    const baseline = Math.round(height - 20 * scale);
-    parts.push(`<line x1="${padding}" y1="${Math.round(height - footerHeight)}" x2="${Math.round(width - padding)}" y2="${Math.round(height - footerHeight)}" stroke="${LINE}" stroke-width="1"/>`);
-    if (options.footer) parts.push(`<text x="${padding}" y="${baseline}" font-size="${Math.round(13 * scale)}" font-weight="500" fill="${MUTED}">${escape(options.footer)}</text>`);
+    const footerTop = height - footerHeight;
+    const baseline = Math.round(height - 24 * scale);
+    if (options.footer) {
+      const footerLines = options.footer.split('\n');
+      if (footerLines.length > 1) {
+        const line1Y = Math.round(baseline - 15 * scale);
+        parts.push(
+          `<text x="${padding}" y="${line1Y}" font-size="${Math.round(13 * scale)}" font-weight="700" text-anchor="middle" transform="translate(${Math.round(28 * scale)} 0)" fill="${INK}">${escape(footerLines[0] ?? '')}</text>`,
+          `<text x="${padding}" y="${baseline}" font-size="${Math.round(13 * scale)}" font-weight="700" text-anchor="middle" transform="translate(${Math.round(28 * scale)} 0)" fill="${INK}">${escape(footerLines[1] ?? '')}</text>`,
+        );
+      } else {
+        parts.push(
+          `<text x="${padding}" y="${baseline}" font-size="${Math.round(13 * scale)}" font-weight="700" fill="${INK}">${escape(options.footer)}</text>`,
+        );
+      }
+    }
     if (options.confidential) {
       parts.push(
-        `<text x="${Math.round(width / 2)}" y="${baseline}" font-size="${Math.round(13 * scale)}" font-weight="700" letter-spacing="${(2.4 * scale).toFixed(1)}" text-anchor="middle" fill="${NAVY}">${escape(options.confidential)}</text>`,
+        `<text x="${Math.round(width / 2)}" y="${baseline}" font-size="${Math.round(12 * scale)}" font-weight="700" letter-spacing="${(1.4 * scale).toFixed(1)}" text-anchor="middle" fill="${INK}">${escape(options.confidential)}</text>`,
       );
     }
     if (options.logo) {
-      const logoHeight = Math.round(34 * scale);
+      const logoHeight = Math.round(42 * scale);
       const logoWidth = logoHeight * (900 / 214);
       parts.push(
-        `<image href="${options.logo}" x="${Math.round(width - padding - logoWidth)}" y="${Math.round(height - footerHeight + (footerHeight - logoHeight) / 2)}" width="${Math.round(logoWidth)}" height="${logoHeight}" preserveAspectRatio="xMidYMid meet"/>`,
+        `<image href="${options.logo}" x="${Math.round(width - padding - logoWidth)}" y="${Math.round(footerTop + (footerHeight - logoHeight) / 2)}" width="${Math.round(logoWidth)}" height="${logoHeight}" preserveAspectRatio="xMidYMid meet"/>`,
       );
     }
   }
