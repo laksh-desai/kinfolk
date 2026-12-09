@@ -115,7 +115,7 @@ async function photoDataUri(url: string): Promise<string | null> {
   }
 }
 
-async function loadPhotos(people: ReadonlyArray<{ id: string; photoUrl: string | null }>): Promise> {
+async function loadPhotos(people: ReadonlyArray<{ id: string; photoUrl: string | null }>) {
   const photos = new Map<string, string>();
   const waiting = people.filter((person): person is { id: string; photoUrl: string } => Boolean(person.photoUrl));
   const worker = async () => {
