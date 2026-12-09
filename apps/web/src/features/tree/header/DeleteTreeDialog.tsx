@@ -12,7 +12,7 @@ interface DeleteTreeDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-/** Deleting a tree confirms what goes with it; accidental/empty trees skip typing the full name. */
+/** Deleting a whole tree needs its name typed exactly (SPEC §6.24), and says what goes with it. */
 export function DeleteTreeDialog({ tree, peopleCount, open, onOpenChange }: DeleteTreeDialogProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -25,7 +25,7 @@ export function DeleteTreeDialog({ tree, peopleCount, open, onOpenChange }: Dele
       title={`Delete ${tree.name}?`}
       confirmLabel="Delete this tree"
       pendingLabel="Deleting…"
-      {...(peopleCount > 1 ? { typeToConfirm: { text: tree.name, label: `Type “${tree.name}” to confirm` } } : {})}
+      typeToConfirm={{ text: tree.name, label: `Type “${tree.name}” to confirm` }}
       onConfirm={async () => {
         try {
           await treesApi.remove(tree.id, tree.name);
