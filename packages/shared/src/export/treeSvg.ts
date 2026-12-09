@@ -1,10 +1,10 @@
-import { ageOn, cardLabel, formatNumericDate, lifespanLabel, type CalendarDay } from '../dates/partialDate';
+import { ageOn, formatNumericDate, type CalendarDay } from '../dates/partialDate';
 import type { LayoutNode, LayoutResult } from '../layout/layoutTypes';
 import type { GraphPerson, GraphShape } from '../schemas/graph';
 
 export interface TreeSvgOptions {
   title: string;
-  /** Person → the label under their name, usually their relationship to the focus person. */
+  /** Kept in the interface for call-site compatibility; never rendered on exported cards. */
   relationOf?: (personId: string) => string | null;
   padding?: number;
   /** Bottom left: when this was exported. */
@@ -15,7 +15,7 @@ export interface TreeSvgOptions {
   watermark?: string;
   /** Data URI of the full ATS lockup, set in the bottom right corner. */
   logo?: string;
-  /** Today, so cards read the same age they do on screen. Without it they show dates. */
+  /** Today, so cards read the same age they do on screen. */
   today?: CalendarDay;
   /** Person → their photo as a data URI, drawn beside the name. Null draws silhouette. */
   photoOf?: (personId: string) => string | null;
@@ -71,16 +71,18 @@ function formatPrintHeading(rawTitle: string): string {
   return withoutFamily.startsWith('THE ') ? `${withoutFamily} FAMILY TREE` : `THE ${withoutFamily} FAMILY TREE`;
 }
 
-function exportAgeLine(person: GraphPerson, today?: CalendarDay): string | null {
-  if (!today) return lifespanLabel(person);
-  if (person.lifeStatus !== 'deceased') {
-    const birth = person.birthDate ?? (person.birthYear ? { year: person.birthYear, month: null, day: null, approximate: false } : null);
-    if (birth) {
-      const age = ageOn(birth, today);
-      if (age) return age.exact ? `Age ${age.years}` : `Age ~${age.years}`;
-    }
+/** Primary status/age line: "Deceased" for deceased members, "Age X" for living members. */
+function exportStatusOrAgeLine(person: GraphPerson, today?: CalendarDay): string | null {
+  if (person.lifeStatus === 'deceased') {
+    const deathText = formatNumericDate(person.deathDate, null);
+    return deathText ? `Deceased (${deathText})` : 'Deceased';
   }
-  return cardLabel(person, today);
+  if (!today) return null;
+  const birth = person.birthDate ?? (person.birthYear ? { year: person.birthYear, month: null, day: null, approximate: false } : null);
+  if (!birth) return null;
+  const age = ageOn(birth, today);
+  if (!age) return null;
+  return age.exact ? `Age ${age.years}` : `Age ~${age.years}`;
 }
 
 const DASH: Record<string, string> = { solid: '', dashed: ' stroke-dasharray="7 5"', dotted: ' stroke-dasharray="2 4"' };
@@ -125,7 +127,6 @@ function findUnionPartnerBoxes(
     const nodeA = nodesByPerson.get(idA);
     const nodeB = nodesByPerson.get(idB);
     if (!nodeA || !nodeB) continue;
-    // Only draw the outer couple frame when the two partners sit on the same generation row and next to each other.
     if (Math.abs(nodeA.y - nodeB.y) > 20) continue;
     const left = Math.min(nodeA.x, nodeB.x);
     const right = Math.max(nodeA.x + nodeA.width, nodeB.x + nodeB.width);
@@ -184,7 +185,6 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     );
   }
 
-  // Filter for deceased portraits + downward arrow marker for parent-to-child lines.
   parts.push(
     `<defs>`,
     `<filter id="kf-grey"><feColorMatrix type="saturate" values="0"/></filter>`,
@@ -221,7 +221,6 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
   // Orthogonal parent-to-child edges with downward arrowheads.
   for (const edge of layout.edges) {
     const adjusted = edge.path.map((pt, idx) => {
-      // If starting between a boxed couple, start cleanly at the bottom edge of the outer couple box.
       if (idx === 0) {
         for (const box of coupleBoxes.values()) {
           if (pt.x >= box.x && pt.x <= box.x + box.width && pt.y >= box.y && pt.y <= box.y + box.height) {
@@ -236,6 +235,7 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
   }
 
   // Person cards: white info panel on the left, gender-colored portrait/silhouette panel on the right.
+  // Never shows relationship labels — only Name, Age (or Deceased), and Birthdate underneath.
   for (const node of layout.nodes) {
     const person = people.get(node.personId);
     if (!person) continue;
@@ -246,9 +246,8 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     const textCenterX = Math.round(textW / 2);
 
     const fullName = [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || 'Unnamed person';
-    const ageText = exportAgeLine(person, options.today);
+    const statusOrAgeText = exportStatusOrAgeLine(person, options.today);
     const birthText = formatNumericDate(person.birthDate, person.birthYear);
-    const relation = options.relationOf?.(person.id) ?? null;
     const deceased = person.lifeStatus === 'deceased';
     const panelTint = TINT[person.gender] ?? TINT.unknown;
     const photo = options.photoOf?.(person.id) ?? null;
@@ -256,9 +255,8 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
 
     let nameLines = wrap(fullName, NAME_CHARS, 2, NAME_LONGEST);
     const detailLines: string[] = [];
-    if (ageText) detailLines.push(ageText);
-    if (birthText && birthText !== ageText) detailLines.push(birthText);
-    if (relation && detailLines.length < 2) detailLines.push(truncate(relation, 22));
+    if (statusOrAgeText) detailLines.push(statusOrAgeText);
+    if (birthText) detailLines.push(birthText);
 
     if (nameLines.length + detailLines.length > 4 && nameLines.length > 1) {
       nameLines = wrap(fullName, NAME_CHARS, 1, NAME_LONGEST);
@@ -266,9 +264,7 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
 
     parts.push(
       `<g transform="translate(${Math.round(node.x)} ${Math.round(node.y)})">`,
-      // Left info compartment
       `<rect x="0" y="0" width="${cardW}" height="${cardH}" fill="${deceased ? '#f3f4f6' : '#ffffff'}" stroke="${BORDER}" stroke-width="1.5"${person.isPlaceholder ? ' stroke-dasharray="6 4"' : ''}/>`,
-      // Right gender-colored portrait compartment (#89CFF0 male, #FE8F8E female)
       `<rect x="${textW}" y="0" width="${portraitW}" height="${cardH}" fill="${panelTint}"${deceased ? ' fill-opacity="0.65"' : ''} stroke="${BORDER}" stroke-width="1.5"/>`,
     );
 
@@ -281,7 +277,6 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
       parts.push(`<g data-avatar="silhouette">${silhouetteSvg(textW, 0, portraitW, cardH)}</g>`);
     }
 
-    // Vertically center the lines inside the left compartment: Name -> Age -> Birthdate.
     const nameLineH = 16;
     const detailLineH = 15;
     const totalTextH = nameLines.length * nameLineH + detailLines.length * detailLineH;
@@ -296,9 +291,9 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     }
 
     detailLines.forEach((line, idx) => {
-      const isAge = idx === 0 && Boolean(ageText);
+      const isPrimaryLine = idx === 0 && Boolean(statusOrAgeText);
       parts.push(
-        `<text x="${textCenterX}" y="${baseline}" font-size="12.5" font-weight="${isAge ? '600' : '500'}" text-anchor="middle" fill="${isAge ? INK : MUTED}">${escape(line)}</text>`,
+        `<text x="${textCenterX}" y="${baseline}" font-size="12.5" font-weight="${isPrimaryLine ? '600' : '500'}" text-anchor="middle" fill="${isPrimaryLine ? INK : MUTED}">${escape(line)}</text>`,
       );
       baseline += detailLineH;
     });
