@@ -30,11 +30,6 @@ const GENDER_MARK: Record<Person['gender'], { glyph: string; label: string } | n
   unknown: null,
 };
 
-/**
- * Blue for men, pink for women, the house accent for everyone else. It is an accent on the
- * monogram and the gender glyph, never the whole card: at sixty cards a wash of colour is
- * noise, and colour is never the only way to know — the card's description says it in words.
- */
 const GENDER_TINT: Record<Person['gender'], { circle: string; glyph: string }> = {
   male: { circle: 'bg-male-soft text-male', glyph: 'text-male' },
   female: { circle: 'bg-female-soft text-female', glyph: 'text-female' },
@@ -89,45 +84,58 @@ export const PersonCard = memo(function PersonCard({
         onClick={() => onSelect(person.id)}
         className={cx(
           'group relative flex h-full w-full items-start gap-3 overflow-hidden rounded-card border-2 py-3 pl-4 pr-3 text-left shadow-card transition-[opacity,box-shadow] duration-150',
-          person.isPlaceholder ? 'bg-surface/60' : deceased ? 'bg-sunken' : 'bg-surface',
-          // The client household is told by its border; selection by the ring, so the two never read alike.
-          person.isPlaceholder ? 'border-dashed border-line-strong' : isSelected || isClient ? 'border-accent' : deceased ? 'border-line-strong' : 'border-line',
+          person.isPlaceholder ? 'bg-surface/60' : deceased ? 'bg-sunken/90 opacity-75' : 'bg-surface',
+          person.isPlaceholder ? 'border-dashed border-line-strong' : isSelected || isClient ? 'border-accent' : deceased ? 'border-line-strong/70' : 'border-line',
           isSelected && 'ring-4 ring-accent/30',
           dimmed && 'opacity-40',
         )}
       >
-        {/* A slim rule in the person's colour on the card's edge — the same mark the export prints (ADR 033). */}
         {person.gender === 'male' || person.gender === 'female' ? (
-          <span aria-hidden="true" className={cx('absolute bottom-3 left-0 top-3 w-1 rounded-r', person.gender === 'male' ? 'bg-male' : 'bg-female', deceased && 'opacity-60')} />
-        ) : null}
-        {person.photoUrl ? (
-          <img src={person.photoUrl} alt="" className={cx('size-12 shrink-0 rounded-full object-cover', deceased && 'grayscale')} />
-        ) : (
           <span
             aria-hidden="true"
             className={cx(
-              'inline-flex size-12 shrink-0 items-center justify-center rounded-full text-lg font-semibold',
+              'absolute bottom-3 left-0 top-3 w-1 rounded-r',
+              person.gender === 'male' ? 'bg-male' : 'bg-female',
+              deceased && 'opacity-35',
+            )}
+          />
+        ) : null}
+        {person.photoUrl ? (
+          <img
+            src={person.photoUrl}
+            alt=""
+            style={{ width: 48, height: 48, minWidth: 48, minHeight: 48 }}
+            className={cx('h-12 w-12 shrink-0 aspect-square rounded-full object-cover', deceased && 'grayscale opacity-75')}
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            style={{ width: 48, height: 48, minWidth: 48, minHeight: 48 }}
+            className={cx(
+              'inline-flex h-12 w-12 shrink-0 aspect-square items-center justify-center rounded-full text-lg font-semibold',
               person.isPlaceholder ? 'border-2 border-dashed border-line-strong text-ink-muted' : GENDER_TINT[person.gender].circle,
-              deceased && !person.isPlaceholder && 'opacity-80',
+              deceased && !person.isPlaceholder && 'opacity-50 saturate-50',
             )}
           >
             {initials}
           </span>
         )}
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={cx('truncate text-base font-semibold leading-snug', person.isPlaceholder ? 'italic text-ink-muted' : 'text-ink')}>{name}</span>
+          <span className={cx('truncate text-base font-semibold leading-snug', person.isPlaceholder ? 'italic text-ink-muted' : deceased ? 'text-ink-muted' : 'text-ink')}>
+            {name}
+          </span>
           <span id={detailsId} className="flex min-w-0 flex-col text-sm leading-tight text-ink-muted">
             {deceased ? <span className="sr-only">Deceased. </span> : null}
-            {years ? <span className={cx('truncate', deceased && 'text-ink')}>{years}</span> : null}
+            {years ? <span className="truncate">{years}</span> : null}
             {place ? <span className="truncate">{place}</span> : null}
-            {relation && !isFocus ? <span className="truncate font-medium text-accent">{relation}</span> : null}
+            {relation && !isFocus ? <span className={cx('truncate font-medium', deceased ? 'text-ink-muted' : 'text-accent')}>{relation}</span> : null}
             {gender ? <span className="sr-only">, {gender.label}</span> : null}
             {twin ? <span className="sr-only">, multiple birth</span> : null}
           </span>
         </span>
         <span className="absolute right-2 top-2 flex items-center gap-1" aria-hidden="true">
           {twin ? <span className="rounded-full bg-info-soft px-1.5 text-xs font-semibold text-info">Twin</span> : null}
-          {gender ? <span className={cx('text-sm leading-none', GENDER_TINT[person.gender].glyph)}>{gender.glyph}</span> : null}
+          {gender ? <span className={cx('text-sm leading-none', GENDER_TINT[person.gender].glyph, deceased && 'opacity-45')}>{gender.glyph}</span> : null}
         </span>
         {isFocus || isClient ? (
           <span
@@ -137,7 +145,7 @@ export const PersonCard = memo(function PersonCard({
             )}
             aria-hidden="true"
           >
-            <Icon name={isFocus ? 'target' : 'heart'} className="size-3.5" />
+            <Icon name={isFocus ? 'target' : 'heart'} className="h-3.5 w-3.5" />
             {isFocus ? 'Focus' : 'Client'}
           </span>
         ) : null}
@@ -150,7 +158,7 @@ export const PersonCard = memo(function PersonCard({
           aria-label={`Show ${node.hiddenCount} hidden ${node.hiddenCount === 1 ? 'relative' : 'relatives'} of ${name}`}
           className="absolute -bottom-5 left-1/2 inline-flex min-h-8 -translate-x-1/2 items-center gap-1 rounded-full border border-line-strong bg-surface px-3 text-sm font-semibold text-ink shadow-card hover:bg-sunken"
         >
-          <Icon name="expand" className="size-4" />+{node.hiddenCount}
+          <Icon name="expand" className="h-4 w-4" />+{node.hiddenCount}
         </button>
       ) : null}
     </div>

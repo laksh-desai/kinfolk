@@ -1,10 +1,11 @@
 import { ageOn, formatNumericDate, type CalendarDay } from '../dates/partialDate';
+import { createKinshipResolver } from '../kinship/resolveKinship';
 import type { LayoutNode, LayoutResult } from '../layout/layoutTypes';
 import type { GraphPerson, GraphShape } from '../schemas/graph';
 
 export interface TreeSvgOptions {
   title: string;
-  /** Kept in the interface for call-site compatibility; never rendered on exported cards. */
+  /** Optional override for a person's relationship label relative to the focus person. */
   relationOf?: (personId: string) => string | null;
   padding?: number;
   /** Bottom left: when this was exported. */
@@ -21,17 +22,46 @@ export interface TreeSvgOptions {
   photoOf?: (personId: string) => string | null;
 }
 
-/** Classic ATS print palette + updated gender fills. */
+/** Classic ATS print palette + distinct lighter/grayed-out deceased palette. */
 const INK = '#1e2430';
 const MUTED = '#374151';
 const BORDER = '#2b3240';
 const SILHOUETTE = '#3b3838';
+
+const DECEASED_CARD_BG = '#e4e7ec';
+const DECEASED_INK = '#525b6b';
+const DECEASED_MUTED = '#6b7280';
+const DECEASED_BORDER = '#7c8594';
+const DECEASED_SILHOUETTE = '#7b818c';
+
 const TINT: Record<string, string> = {
   male: '#89CFF0',
   female: '#FE8F8E',
   other: '#d6dde8',
   unknown: '#d6dde8',
 };
+
+/** Noticeably lighter, gray-washed baby blue & coral pink for deceased cards. */
+const DECEASED_TINT: Record<string, string> = {
+  male: '#c8dce8',
+  female: '#ebd0d2',
+  other: '#d5dae2',
+  unknown: '#d5dae2',
+};
+
+/**
+ * Immediate-family relationship labels shown on exported cards so relatives with similar or
+ * identical names (e.g. Daughter vs. Step-daughter, Son vs. Grandson) are unmistakable.
+ */
+const IMMEDIATE_RELATION_PATTERN =
+  /^(?:(?:late|former|adoptive|adopted|foster|half|step|maternal|paternal)[\s-]+)*(?:husband|wife|spouse|partner|father|mother|parent|son|daughter|child|brother|sister|sibling|grandson|granddaughter|grandchild|grandfather|grandmother|grandparent|son-in-law|daughter-in-law|father-in-law|mother-in-law)(?:\s*\(separated\))?$/i;
+
+function immediateFamilyLabel(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || /^self$/i.test(trimmed)) return null;
+  return IMMEDIATE_RELATION_PATTERN.test(trimmed) ? trimmed : null;
+}
 
 const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -88,7 +118,7 @@ function exportStatusOrAgeLine(person: GraphPerson, today?: CalendarDay): string
 const DASH: Record<string, string> = { solid: '', dashed: ' stroke-dasharray="7 5"', dotted: ' stroke-dasharray="2 4"' };
 
 /** Head-and-shoulders portrait silhouette centered inside a `w x h` box. */
-function silhouetteSvg(x: number, y: number, w: number, h: number): string {
+function silhouetteSvg(x: number, y: number, w: number, h: number, fill = SILHOUETTE): string {
   const cx = x + w / 2;
   const scale = Math.min(w, h);
   const headR = scale * 0.165;
@@ -107,8 +137,8 @@ function silhouetteSvg(x: number, y: number, w: number, h: number): string {
     'Z',
   ].join(' ');
   return [
-    `<ellipse cx="${cx.toFixed(1)}" cy="${headCy.toFixed(1)}" rx="${(headR * 0.88).toFixed(1)}" ry="${(headR * 1.05).toFixed(1)}" fill="${SILHOUETTE}"/>`,
-    `<path d="${d}" fill="${SILHOUETTE}"/>`,
+    `<ellipse cx="${cx.toFixed(1)}" cy="${headCy.toFixed(1)}" rx="${(headR * 0.88).toFixed(1)}" ry="${(headR * 1.05).toFixed(1)}" fill="${fill}"/>`,
+    `<path d="${d}" fill="${fill}"/>`,
   ].join('');
 }
 
@@ -163,6 +193,15 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
 
   const people = new Map(graph.people.map((person) => [person.id, person]));
   const nodesByPerson = new Map(layout.nodes.map((node) => [node.personId, node]));
+  const focusPersonId = (graph as { focusPersonId?: string | null }).focusPersonId ?? null;
+  const fallbackResolver = !options.relationOf && focusPersonId ? createKinshipResolver(graph) : null;
+  const resolveImmediateRelation = (personId: string): string | null => {
+    const raw =
+      options.relationOf?.(personId) ??
+      (fallbackResolver && focusPersonId && personId !== focusPersonId ? fallbackResolver(focusPersonId, personId).label : null);
+    return immediateFamilyLabel(raw);
+  };
+
   const offsetX = Math.round((width - contentSpan) / 2 - layout.bounds.x);
   const offsetY = Math.round(padding + headerHeight + treeVerticalPad - layout.bounds.y);
 
@@ -187,7 +226,7 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
 
   parts.push(
     `<defs>`,
-    `<filter id="kf-grey"><feColorMatrix type="saturate" values="0"/></filter>`,
+    `<filter id="kf-grey"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="linear" slope="0.82" intercept="0.14"/><feFuncG type="linear" slope="0.82" intercept="0.14"/><feFuncB type="linear" slope="0.82" intercept="0.14"/></feComponentTransfer></filter>`,
     `<marker id="kf-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">`,
     `<path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="${BORDER}"/>`,
     `</marker>`,
@@ -234,8 +273,8 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     parts.push(`<polyline points="${points}" fill="none" stroke="${BORDER}" stroke-width="1.6" marker-end="url(#kf-arrow)"${DASH[edge.style] ?? ''}/>`);
   }
 
-  // Person cards: white info panel on the left, gender-colored portrait/silhouette panel on the right.
-  // Never shows relationship labels — only Name, Age (or Deceased), and Birthdate underneath.
+  // Person cards: info panel on the left, gender-colored portrait/silhouette panel on the right.
+  // Deceased cards use noticeably lighter, grayed-out fills, border, silhouette, and text.
   for (const node of layout.nodes) {
     const person = people.get(node.personId);
     if (!person) continue;
@@ -246,17 +285,26 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     const textCenterX = Math.round(textW / 2);
 
     const fullName = [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || 'Unnamed person';
+    const relationText = resolveImmediateRelation(person.id);
     const statusOrAgeText = exportStatusOrAgeLine(person, options.today);
     const birthText = formatNumericDate(person.birthDate, person.birthYear);
     const deceased = person.lifeStatus === 'deceased';
-    const panelTint = TINT[person.gender] ?? TINT.unknown;
+
+    const cardFill = deceased ? DECEASED_CARD_BG : '#ffffff';
+    const cardBorder = deceased ? DECEASED_BORDER : BORDER;
+    const panelTint = deceased ? (DECEASED_TINT[person.gender] ?? DECEASED_TINT.unknown) : (TINT[person.gender] ?? TINT.unknown);
+    const primaryInk = deceased ? DECEASED_INK : INK;
+    const secondaryInk = deceased ? DECEASED_MUTED : MUTED;
+    const silhouetteFill = deceased ? DECEASED_SILHOUETTE : SILHOUETTE;
+
     const photo = options.photoOf?.(person.id) ?? null;
     const clipId = `kf-photo-${escape(person.id.replace(/[^a-zA-Z0-9_-]/g, '_'))}`;
 
     let nameLines = wrap(fullName, NAME_CHARS, 2, NAME_LONGEST);
-    const detailLines: string[] = [];
-    if (statusOrAgeText) detailLines.push(statusOrAgeText);
-    if (birthText) detailLines.push(birthText);
+    const detailLines: Array<{ text: string; kind: 'relation' | 'primary' | 'secondary' }> = [];
+    if (relationText) detailLines.push({ text: truncate(relationText, 22), kind: 'relation' });
+    if (statusOrAgeText) detailLines.push({ text: statusOrAgeText, kind: 'primary' });
+    if (birthText) detailLines.push({ text: birthText, kind: 'secondary' });
 
     if (nameLines.length + detailLines.length > 4 && nameLines.length > 1) {
       nameLines = wrap(fullName, NAME_CHARS, 1, NAME_LONGEST);
@@ -264,39 +312,43 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
 
     parts.push(
       `<g transform="translate(${Math.round(node.x)} ${Math.round(node.y)})">`,
-      `<rect x="0" y="0" width="${cardW}" height="${cardH}" fill="${deceased ? '#f3f4f6' : '#ffffff'}" stroke="${BORDER}" stroke-width="1.5"${person.isPlaceholder ? ' stroke-dasharray="6 4"' : ''}/>`,
-      `<rect x="${textW}" y="0" width="${portraitW}" height="${cardH}" fill="${panelTint}"${deceased ? ' fill-opacity="0.65"' : ''} stroke="${BORDER}" stroke-width="1.5"/>`,
+      `<rect x="0" y="0" width="${cardW}" height="${cardH}" fill="${cardFill}" stroke="${cardBorder}" stroke-width="1.5"${person.isPlaceholder ? ' stroke-dasharray="6 4"' : ''}/>`,
+      `<rect x="${textW}" y="0" width="${portraitW}" height="${cardH}" fill="${panelTint}" stroke="${cardBorder}" stroke-width="1.5"/>`,
     );
 
     if (photo) {
       parts.push(
         `<clipPath id="${clipId}"><rect x="${textW + 1}" y="1" width="${portraitW - 2}" height="${cardH - 2}"/></clipPath>`,
-        `<image data-avatar="photo" href="${photo}" x="${textW + 1}" y="1" width="${portraitW - 2}" height="${cardH - 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"${deceased ? ' filter="url(#kf-grey)"' : ''}/>`,
+        `<image data-avatar="photo" href="${photo}" x="${textW + 1}" y="1" width="${portraitW - 2}" height="${cardH - 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"${deceased ? ' filter="url(#kf-grey)" opacity="0.72"' : ''}/>`,
       );
     } else {
-      parts.push(`<g data-avatar="silhouette">${silhouetteSvg(textW, 0, portraitW, cardH)}</g>`);
+      parts.push(`<g data-avatar="silhouette">${silhouetteSvg(textW, 0, portraitW, cardH, silhouetteFill)}</g>`);
     }
 
-    const nameLineH = 16;
-    const detailLineH = 15;
+    const totalLines = nameLines.length + detailLines.length;
+    const nameLineH = totalLines >= 4 ? 14 : 16;
+    const detailLineH = totalLines >= 4 ? 13 : 15;
     const totalTextH = nameLines.length * nameLineH + detailLines.length * detailLineH;
-    let baseline = Math.max(18, Math.round((cardH - totalTextH) / 2) + 12);
+    let baseline = Math.max(16, Math.round((cardH - totalTextH) / 2) + 11);
 
     for (const line of nameLines) {
-      const size = line.length > NAME_CHARS ? Math.max(11, Math.floor((13.5 * NAME_CHARS) / line.length)) : 13.5;
+      const baseFont = totalLines >= 4 ? 13 : 13.5;
+      const size = line.length > NAME_CHARS ? Math.max(10.5, Math.floor((baseFont * NAME_CHARS) / line.length)) : baseFont;
       parts.push(
-        `<text x="${textCenterX}" y="${baseline}" font-size="${size}" font-weight="700" text-anchor="middle" fill="${INK}">${escape(line)}</text>`,
+        `<text x="${textCenterX}" y="${baseline}" font-size="${size}" font-weight="700" text-anchor="middle" fill="${primaryInk}">${escape(line)}</text>`,
       );
       baseline += nameLineH;
     }
 
-    detailLines.forEach((line, idx) => {
-      const isPrimaryLine = idx === 0 && Boolean(statusOrAgeText);
+    for (const item of detailLines) {
+      const fontSize = item.kind === 'relation' ? 11.5 : totalLines >= 4 ? 11.5 : 12.5;
+      const fontWeight = item.kind === 'relation' ? '700' : item.kind === 'primary' ? '600' : '500';
+      const fill = item.kind === 'primary' ? primaryInk : secondaryInk;
       parts.push(
-        `<text x="${textCenterX}" y="${baseline}" font-size="12.5" font-weight="${isPrimaryLine ? '600' : '500'}" text-anchor="middle" fill="${isPrimaryLine ? INK : MUTED}">${escape(line)}</text>`,
+        `<text x="${textCenterX}" y="${baseline}" font-size="${fontSize}" font-weight="${fontWeight}" text-anchor="middle" fill="${fill}">${escape(item.text)}</text>`,
       );
       baseline += detailLineH;
-    });
+    }
 
     parts.push('</g>');
   }
