@@ -391,6 +391,3 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
   parts.push('</svg>');
   return parts.join('\n');
 }
-```[cite: 16]
-
-Save (`Ctrl + S` / `Cmd + S`), commit, and push to `main`!
