@@ -50,22 +50,21 @@ const DECEASED_TINT: Record<string, string> = {
 };
 
 /**
- * Immediate-family relationship labels shown on exported cards so relatives with similar or
- * identical names (e.g. Daughter vs. Step-daughter, Son vs. Grandson) are unmistakable.
+ * Only show relationship labels for generations UNDER the focus person / couple:
+ * children (including step, adopted, foster, in-law) and grandchildren / great-grandchildren.
+ * Excludes Husband/Wife/Partner, Parents/Grandparents, and same-generation titles.
  */
-const IMMEDIATE_RELATION_PATTERN =
-  /^(?:(?:late|former|adoptive|adopted|foster|half|step|maternal|paternal)[\s-]+)*(?:husband|wife|spouse|partner|father|mother|parent|son|daughter|child|brother|sister|sibling|grandson|granddaughter|grandchild|grandfather|grandmother|grandparent|son-in-law|daughter-in-law|father-in-law|mother-in-law)(?:\s*\(separated\))?$/i;
+const DESCENDANT_RELATION_PATTERN =
+  /^(?:(?:former|adopted|adoptive|foster|step|great)[\s-]+)*(?:son|daughter|child|grandson|granddaughter|grandchild|son-in-law|daughter-in-law|child-in-law|grandson-in-law|granddaughter-in-law)$/i;
 
-function immediateFamilyLabel(raw: string | null | undefined): string | null {
+function descendantFamilyLabel(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed || /^self$/i.test(trimmed)) return null;
-  return IMMEDIATE_RELATION_PATTERN.test(trimmed) ? trimmed : null;
+  return DESCENDANT_RELATION_PATTERN.test(trimmed) ? trimmed : null;
 }
 
 const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-const truncate = (value: string, max: number) => (value.length > max ? `${value.slice(0, max - 1)}…` : value);
 
 /** The ATS tree's proportions, as trimmed by `buildBrandAssets.mjs`. */
 const MARK_ASPECT = 512 / 392;
@@ -73,12 +72,18 @@ const MARK_ASPECT = 512 / 392;
 const MARK_FILL = 0.92;
 
 const NAME_CHARS = 16;
-const NAME_LONGEST = 21;
 
-function wrap(text: string, perLine: number, maxLines: number, longest = perLine): string[] {
+/**
+ * Wraps a person's full name across up to `maxLines` lines without EVER truncating or adding "...".
+ * If a name has more words than lines, remaining words stay whole on the final line and font size
+ * scales to fit the box width cleanly.
+ */
+function wrapFullName(text: string, perLine: number, maxLines = 2): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return ['Unnamed person'];
   const lines: string[] = [];
   let current = '';
-  for (const word of text.split(/\s+/).filter(Boolean)) {
+  for (const word of words) {
     if (current && (current + ' ' + word).length <= perLine) {
       current += ' ' + word;
       continue;
@@ -87,9 +92,8 @@ function wrap(text: string, perLine: number, maxLines: number, longest = perLine
     current = word;
   }
   if (current) lines.push(current);
-  const kept = lines.slice(0, maxLines);
-  if (lines.length > maxLines) kept[maxLines - 1] = lines.slice(maxLines - 1).join(' ');
-  return kept.map((line, index) => truncate(line, index === maxLines - 1 && lines.length > maxLines ? perLine : Math.max(perLine, longest)));
+  if (lines.length <= maxLines) return lines;
+  return [...lines.slice(0, maxLines - 1), lines.slice(maxLines - 1).join(' ')];
 }
 
 function formatPrintHeading(rawTitle: string): string {
@@ -176,6 +180,18 @@ function findUnionPartnerBoxes(
 }
 
 /**
+ * Computes a font size that keeps the entire line comfortably inside `availableWidth`
+ * so long names or labels NEVER clip or need "...".
+ */
+function fitFontSize(text: string, preferredSize: number, availableWidth: number, minSize = 9.5): number {
+  const estimatedCharWidth = preferredSize * 0.58;
+  const estimatedWidth = text.length * estimatedCharWidth;
+  if (estimatedWidth <= availableWidth) return preferredSize;
+  const scaled = (availableWidth / Math.max(1, text.length)) / 0.58;
+  return Number(Math.max(minSize, Math.min(preferredSize, scaled)).toFixed(1));
+}
+
+/**
  * The tree as a standalone SVG for export (SPEC §5.3), styled after the classic ATS family tree print sheet.
  */
 export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: LayoutResult, options: TreeSvgOptions): string {
@@ -197,11 +213,11 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
   const nodesByPerson = new Map(layout.nodes.map((node) => [node.personId, node]));
   const focusPersonId = (graph as { focusPersonId?: string | null }).focusPersonId ?? null;
   const fallbackResolver = !options.relationOf && focusPersonId ? createKinshipResolver(graph) : null;
-  const resolveImmediateRelation = (personId: string): string | null => {
+  const resolveDescendantRelation = (personId: string): string | null => {
     const raw =
       options.relationOf?.(personId) ??
       (fallbackResolver && focusPersonId && personId !== focusPersonId ? fallbackResolver(focusPersonId, personId).label : null);
-    return immediateFamilyLabel(raw);
+    return descendantFamilyLabel(raw);
   };
 
   const offsetX = Math.round((width - contentSpan) / 2 - layout.bounds.x);
@@ -276,18 +292,19 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
   }
 
   // Person cards: info panel on the left, gender-colored portrait/silhouette panel on the right.
-  // Deceased cards use noticeably lighter, grayed-out fills, border, silhouette, and text.
+  // Full names are NEVER truncated with "..."; they wrap up to 2 lines and auto-fit horizontally.
   for (const node of layout.nodes) {
     const person = people.get(node.personId);
     if (!person) continue;
     const cardW = Math.round(node.width);
     const cardH = Math.round(node.height);
-    const portraitW = Math.min(Math.round(cardH * 0.85), Math.round(cardW * 0.29));
+    const portraitW = Math.min(Math.round(cardH * 0.85), Math.round(cardW * 0.28));
     const textW = cardW - portraitW;
     const textCenterX = Math.round(textW / 2);
+    const safeTextWidth = Math.max(80, textW - 14);
 
     const fullName = [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || 'Unnamed person';
-    const relationText = resolveImmediateRelation(person.id);
+    const relationText = resolveDescendantRelation(person.id);
     const statusOrAgeText = exportStatusOrAgeLine(person, options.today);
     const birthText = formatNumericDate(person.birthDate, person.birthYear);
     const deceased = person.lifeStatus === 'deceased';
@@ -302,15 +319,12 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     const photo = options.photoOf?.(person.id) ?? null;
     const clipId = `kf-photo-${escape(person.id.replace(/[^a-zA-Z0-9_-]/g, '_'))}`;
 
-    let nameLines = wrap(fullName, NAME_CHARS, 2, NAME_LONGEST);
+    // Always allow 2 full lines for long names — never collapse to 1 line with "...".
+    const nameLines = wrapFullName(fullName, NAME_CHARS, 2);
     const detailLines: Array<{ text: string; kind: 'relation' | 'primary' | 'secondary' }> = [];
-    if (relationText) detailLines.push({ text: truncate(relationText, 20), kind: 'relation' });
+    if (relationText) detailLines.push({ text: relationText, kind: 'relation' });
     if (statusOrAgeText) detailLines.push({ text: statusOrAgeText, kind: 'primary' });
     if (birthText) detailLines.push({ text: birthText, kind: 'secondary' });
-
-    if (nameLines.length + detailLines.length > 4 && nameLines.length > 1) {
-      nameLines = wrap(fullName, NAME_CHARS, 1, NAME_LONGEST);
-    }
 
     parts.push(
       `<g transform="translate(${Math.round(node.x)} ${Math.round(node.y)})">`,
@@ -328,14 +342,14 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     }
 
     const totalLines = nameLines.length + detailLines.length;
-    const nameLineH = totalLines >= 4 ? 17.5 : 19.5;
-    const detailLineH = totalLines >= 4 ? 16 : 17.5;
+    const nameLineH = totalLines >= 5 ? 15.5 : totalLines === 4 ? 17.5 : 19.5;
+    const detailLineH = totalLines >= 5 ? 14.5 : totalLines === 4 ? 16 : 17.5;
     const totalTextH = nameLines.length * nameLineH + detailLines.length * detailLineH;
-    let baseline = Math.max(19, Math.round((cardH - totalTextH) / 2) + 14);
+    let baseline = Math.max(16, Math.round((cardH - totalTextH) / 2) + 12);
 
+    const preferredNameFont = totalLines >= 5 ? 14.5 : totalLines === 4 ? 15 : 16;
     for (const line of nameLines) {
-      const baseFont = totalLines >= 4 ? 15 : 16;
-      const size = line.length > NAME_CHARS ? Math.max(12, Math.floor((baseFont * NAME_CHARS) / line.length)) : baseFont;
+      const size = fitFontSize(line, preferredNameFont, safeTextWidth, 9.5);
       parts.push(
         `<text x="${textCenterX}" y="${baseline}" font-size="${size}" font-weight="700" text-anchor="middle" fill="${primaryInk}">${escape(line)}</text>`,
       );
@@ -343,7 +357,17 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     }
 
     for (const item of detailLines) {
-      const fontSize = item.kind === 'relation' ? (totalLines >= 4 ? 13.5 : 14) : totalLines >= 4 ? 13.5 : 14.5;
+      const baseDetailSize =
+        item.kind === 'relation'
+          ? totalLines >= 5
+            ? 12.5
+            : 13.5
+          : totalLines >= 5
+            ? 13
+            : totalLines === 4
+              ? 13.5
+              : 14.5;
+      const fontSize = fitFontSize(item.text, baseDetailSize, safeTextWidth, 9.5);
       const fontWeight = item.kind === 'relation' ? '700' : item.kind === 'primary' ? '600' : '500';
       const fill = item.kind === 'primary' ? primaryInk : secondaryInk;
       parts.push(
