@@ -72,8 +72,8 @@ const MARK_ASPECT = 512 / 392;
 /** How much of the page the watermark may take, in whichever direction runs out first. */
 const MARK_FILL = 0.92;
 
-const NAME_CHARS = 18;
-const NAME_LONGEST = 24;
+const NAME_CHARS = 16;
+const NAME_LONGEST = 21;
 
 function wrap(text: string, perLine: number, maxLines: number, longest = perLine): string[] {
   const lines: string[] = [];
@@ -282,7 +282,7 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     if (!person) continue;
     const cardW = Math.round(node.width);
     const cardH = Math.round(node.height);
-    const portraitW = Math.min(Math.round(cardH * 0.88), Math.round(cardW * 0.31));
+    const portraitW = Math.min(Math.round(cardH * 0.85), Math.round(cardW * 0.29));
     const textW = cardW - portraitW;
     const textCenterX = Math.round(textW / 2);
 
@@ -304,7 +304,7 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
 
     let nameLines = wrap(fullName, NAME_CHARS, 2, NAME_LONGEST);
     const detailLines: Array<{ text: string; kind: 'relation' | 'primary' | 'secondary' }> = [];
-    if (relationText) detailLines.push({ text: truncate(relationText, 22), kind: 'relation' });
+    if (relationText) detailLines.push({ text: truncate(relationText, 20), kind: 'relation' });
     if (statusOrAgeText) detailLines.push({ text: statusOrAgeText, kind: 'primary' });
     if (birthText) detailLines.push({ text: birthText, kind: 'secondary' });
 
@@ -328,14 +328,14 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     }
 
     const totalLines = nameLines.length + detailLines.length;
-    const nameLineH = totalLines >= 4 ? 14 : 16;
-    const detailLineH = totalLines >= 4 ? 13 : 15;
+    const nameLineH = totalLines >= 4 ? 17.5 : 19.5;
+    const detailLineH = totalLines >= 4 ? 16 : 17.5;
     const totalTextH = nameLines.length * nameLineH + detailLines.length * detailLineH;
-    let baseline = Math.max(16, Math.round((cardH - totalTextH) / 2) + 11);
+    let baseline = Math.max(19, Math.round((cardH - totalTextH) / 2) + 14);
 
     for (const line of nameLines) {
-      const baseFont = totalLines >= 4 ? 13 : 13.5;
-      const size = line.length > NAME_CHARS ? Math.max(10.5, Math.floor((baseFont * NAME_CHARS) / line.length)) : baseFont;
+      const baseFont = totalLines >= 4 ? 15 : 16;
+      const size = line.length > NAME_CHARS ? Math.max(12, Math.floor((baseFont * NAME_CHARS) / line.length)) : baseFont;
       parts.push(
         `<text x="${textCenterX}" y="${baseline}" font-size="${size}" font-weight="700" text-anchor="middle" fill="${primaryInk}">${escape(line)}</text>`,
       );
@@ -343,7 +343,7 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     }
 
     for (const item of detailLines) {
-      const fontSize = item.kind === 'relation' ? 11.5 : totalLines >= 4 ? 11.5 : 12.5;
+      const fontSize = item.kind === 'relation' ? (totalLines >= 4 ? 13.5 : 14) : totalLines >= 4 ? 13.5 : 14.5;
       const fontWeight = item.kind === 'relation' ? '700' : item.kind === 'primary' ? '600' : '500';
       const fill = item.kind === 'primary' ? primaryInk : secondaryInk;
       parts.push(
