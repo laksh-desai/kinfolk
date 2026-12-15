@@ -117,27 +117,29 @@ function exportStatusOrAgeLine(person: GraphPerson, today?: CalendarDay): string
 
 const DASH: Record<string, string> = { solid: '', dashed: ' stroke-dasharray="7 5"', dotted: ' stroke-dasharray="2 4"' };
 
-/** Head-and-shoulders portrait silhouette centered inside a `w x h` box. */
+/** Clean, balanced head-and-shoulders user icon centered inside a `w x h` box. */
 function silhouetteSvg(x: number, y: number, w: number, h: number, fill = SILHOUETTE): string {
   const cx = x + w / 2;
-  const scale = Math.min(w, h);
-  const headR = scale * 0.165;
-  const headCy = y + h * 0.37;
-  const neckW = scale * 0.11;
-  const shoulderTop = headCy + headR * 1.15;
-  const bottomY = y + h * 0.84;
-  const halfBust = w * 0.36;
+  const cy = y + h / 2;
+  const unit = Math.min(w, h * 0.78);
+
+  const headR = unit * 0.19;
+  const headCy = cy - unit * 0.17;
+
+  const shoulderHalfW = unit * 0.34;
+  const shoulderTopY = headCy + headR + unit * 0.055;
+  const shoulderBottomY = cy + unit * 0.32;
+  const shoulderCurveY = shoulderTopY + (shoulderBottomY - shoulderTopY) * 0.52;
+
   const d = [
-    `M ${(cx - halfBust).toFixed(1)} ${bottomY.toFixed(1)}`,
-    `L ${(cx - halfBust).toFixed(1)} ${(bottomY - scale * 0.08).toFixed(1)}`,
-    `C ${(cx - halfBust).toFixed(1)} ${(shoulderTop + scale * 0.05).toFixed(1)}, ${(cx - neckW).toFixed(1)} ${(shoulderTop + scale * 0.04).toFixed(1)}, ${(cx - neckW).toFixed(1)} ${(headCy + headR * 0.85).toFixed(1)}`,
-    `L ${(cx + neckW).toFixed(1)} ${(headCy + headR * 0.85).toFixed(1)}`,
-    `C ${(cx + neckW).toFixed(1)} ${(shoulderTop + scale * 0.04).toFixed(1)}, ${(cx + halfBust).toFixed(1)} ${(shoulderTop + scale * 0.05).toFixed(1)}, ${(cx + halfBust).toFixed(1)} ${(bottomY - scale * 0.08).toFixed(1)}`,
-    `L ${(cx + halfBust).toFixed(1)} ${bottomY.toFixed(1)}`,
+    `M ${(cx - shoulderHalfW).toFixed(1)} ${shoulderBottomY.toFixed(1)}`,
+    `C ${(cx - shoulderHalfW).toFixed(1)} ${shoulderCurveY.toFixed(1)}, ${(cx - shoulderHalfW * 0.62).toFixed(1)} ${shoulderTopY.toFixed(1)}, ${cx.toFixed(1)} ${shoulderTopY.toFixed(1)}`,
+    `C ${(cx + shoulderHalfW * 0.62).toFixed(1)} ${shoulderTopY.toFixed(1)}, ${(cx + shoulderHalfW).toFixed(1)} ${shoulderCurveY.toFixed(1)}, ${(cx + shoulderHalfW).toFixed(1)} ${shoulderBottomY.toFixed(1)}`,
     'Z',
   ].join(' ');
+
   return [
-    `<ellipse cx="${cx.toFixed(1)}" cy="${headCy.toFixed(1)}" rx="${(headR * 0.88).toFixed(1)}" ry="${(headR * 1.05).toFixed(1)}" fill="${fill}"/>`,
+    `<circle cx="${cx.toFixed(1)}" cy="${headCy.toFixed(1)}" r="${headR.toFixed(1)}" fill="${fill}"/>`,
     `<path d="${d}" fill="${fill}"/>`,
   ].join('');
 }
@@ -389,3 +391,6 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
   parts.push('</svg>');
   return parts.join('\n');
 }
+```[cite: 16]
+
+Save (`Ctrl + S` / `Cmd + S`), commit, and push to `main`!
