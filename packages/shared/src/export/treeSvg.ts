@@ -71,31 +71,6 @@ const MARK_ASPECT = 512 / 392;
 /** How much of the page the watermark may take, in whichever direction runs out first. */
 const MARK_FILL = 0.92;
 
-const NAME_CHARS = 16;
-
-/**
- * Wraps a person's full name across up to `maxLines` lines without EVER truncating or adding "...".
- * If a name has more words than lines, remaining words stay whole on the final line and font size
- * scales to fit the box width cleanly.
- */
-function wrapFullName(text: string, perLine: number, maxLines = 2): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return ['Unnamed person'];
-  const lines: string[] = [];
-  let current = '';
-  for (const word of words) {
-    if (current && (current + ' ' + word).length <= perLine) {
-      current += ' ' + word;
-      continue;
-    }
-    if (current) lines.push(current);
-    current = word;
-  }
-  if (current) lines.push(current);
-  if (lines.length <= maxLines) return lines;
-  return [...lines.slice(0, maxLines - 1), lines.slice(maxLines - 1).join(' ')];
-}
-
 function formatPrintHeading(rawTitle: string): string {
   const trimmed = rawTitle.trim();
   if (!trimmed) return 'FAMILY TREE';
@@ -180,14 +155,14 @@ function findUnionPartnerBoxes(
 }
 
 /**
- * Computes a font size that keeps the entire line comfortably inside `availableWidth`
- * so long names or labels NEVER clip or need "...".
+ * Computes a single-line font size that keeps the entire string comfortably inside `availableWidth`
+ * so full names always stay on ONE line and NEVER clip or need "...".
  */
-function fitFontSize(text: string, preferredSize: number, availableWidth: number, minSize = 9.5): number {
-  const estimatedCharWidth = preferredSize * 0.58;
-  const estimatedWidth = text.length * estimatedCharWidth;
+function fitSingleLineFontSize(text: string, preferredSize: number, availableWidth: number, bold = false, minSize = 8.5): number {
+  const charWidthFactor = bold ? 0.62 : 0.56;
+  const estimatedWidth = text.length * preferredSize * charWidthFactor;
   if (estimatedWidth <= availableWidth) return preferredSize;
-  const scaled = (availableWidth / Math.max(1, text.length)) / 0.58;
+  const scaled = availableWidth / (Math.max(1, text.length) * charWidthFactor);
   return Number(Math.max(minSize, Math.min(preferredSize, scaled)).toFixed(1));
 }
 
@@ -292,7 +267,7 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
   }
 
   // Person cards: info panel on the left, gender-colored portrait/silhouette panel on the right.
-  // Full names are NEVER truncated with "..."; they wrap up to 2 lines and auto-fit horizontally.
+  // Full names ALWAYS stay on 1 single line (no wrapping, no "..."), auto-sized to fit cleanly.
   for (const node of layout.nodes) {
     const person = people.get(node.personId);
     if (!person) continue;
@@ -301,9 +276,9 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     const portraitW = Math.min(Math.round(cardH * 0.85), Math.round(cardW * 0.28));
     const textW = cardW - portraitW;
     const textCenterX = Math.round(textW / 2);
-    const safeTextWidth = Math.max(80, textW - 14);
+    const safeTextWidth = Math.max(80, textW - 16);
 
-    const fullName = [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || 'Unnamed person';
+    const fullName = [person.firstName, person.lastName].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim() || 'Unnamed person';
     const relationText = resolveDescendantRelation(person.id);
     const statusOrAgeText = exportStatusOrAgeLine(person, options.today);
     const birthText = formatNumericDate(person.birthDate, person.birthYear);
@@ -319,8 +294,6 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     const photo = options.photoOf?.(person.id) ?? null;
     const clipId = `kf-photo-${escape(person.id.replace(/[^a-zA-Z0-9_-]/g, '_'))}`;
 
-    // Always allow 2 full lines for long names — never collapse to 1 line with "...".
-    const nameLines = wrapFullName(fullName, NAME_CHARS, 2);
     const detailLines: Array<{ text: string; kind: 'relation' | 'primary' | 'secondary' }> = [];
     if (relationText) detailLines.push({ text: relationText, kind: 'relation' });
     if (statusOrAgeText) detailLines.push({ text: statusOrAgeText, kind: 'primary' });
@@ -341,33 +314,21 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
       parts.push(`<g data-avatar="silhouette">${silhouetteSvg(textW, 0, portraitW, cardH, silhouetteFill)}</g>`);
     }
 
-    const totalLines = nameLines.length + detailLines.length;
-    const nameLineH = totalLines >= 5 ? 15.5 : totalLines === 4 ? 17.5 : 19.5;
-    const detailLineH = totalLines >= 5 ? 14.5 : totalLines === 4 ? 16 : 17.5;
-    const totalTextH = nameLines.length * nameLineH + detailLines.length * detailLineH;
-    let baseline = Math.max(16, Math.round((cardH - totalTextH) / 2) + 12);
+    const totalLines = 1 + detailLines.length;
+    const nameLineH = totalLines >= 4 ? 19 : 21;
+    const detailLineH = totalLines >= 4 ? 17 : 18.5;
+    const totalTextH = nameLineH + detailLines.length * detailLineH;
+    let baseline = Math.max(20, Math.round((cardH - totalTextH) / 2) + 14);
 
-    const preferredNameFont = totalLines >= 5 ? 14.5 : totalLines === 4 ? 15 : 16;
-    for (const line of nameLines) {
-      const size = fitFontSize(line, preferredNameFont, safeTextWidth, 9.5);
-      parts.push(
-        `<text x="${textCenterX}" y="${baseline}" font-size="${size}" font-weight="700" text-anchor="middle" fill="${primaryInk}">${escape(line)}</text>`,
-      );
-      baseline += nameLineH;
-    }
+    const nameSize = fitSingleLineFontSize(fullName, 16, safeTextWidth, true, 8.5);
+    parts.push(
+      `<text x="${textCenterX}" y="${baseline}" font-size="${nameSize}" font-weight="700" text-anchor="middle" fill="${primaryInk}">${escape(fullName)}</text>`,
+    );
+    baseline += nameLineH;
 
     for (const item of detailLines) {
-      const baseDetailSize =
-        item.kind === 'relation'
-          ? totalLines >= 5
-            ? 12.5
-            : 13.5
-          : totalLines >= 5
-            ? 13
-            : totalLines === 4
-              ? 13.5
-              : 14.5;
-      const fontSize = fitFontSize(item.text, baseDetailSize, safeTextWidth, 9.5);
+      const baseDetailSize = item.kind === 'relation' ? 14 : 14.5;
+      const fontSize = fitSingleLineFontSize(item.text, baseDetailSize, safeTextWidth, item.kind === 'relation', 9.5);
       const fontWeight = item.kind === 'relation' ? '700' : item.kind === 'primary' ? '600' : '500';
       const fill = item.kind === 'primary' ? primaryInk : secondaryInk;
       parts.push(
