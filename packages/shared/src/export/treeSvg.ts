@@ -36,15 +36,15 @@ const DECEASED_SILHOUETTE = '#7b818c';
 
 const TINT: Record<string, string> = {
   male: '#89CFF0',
-  female: '#FE8F8E',
+  female: '#FF99C8',
   other: '#d6dde8',
   unknown: '#d6dde8',
 };
 
-/** Noticeably lighter, gray-washed baby blue & coral pink for deceased cards. */
+/** Noticeably lighter, gray-washed baby blue & rose pink for deceased cards. */
 const DECEASED_TINT: Record<string, string> = {
   male: '#c8dce8',
-  female: '#ebd0d2',
+  female: '#ead0de',
   other: '#d5dae2',
   unknown: '#d5dae2',
 };
@@ -151,7 +151,7 @@ function measureBoldTextWidth(text: string, fontSize: number): number {
   return Math.ceil(units * fontSize);
 }
 
-/** Computes each card's geometry, expanding horizontally around its center only when needed so 15.5px names never shrink. */
+/** Computes each card's geometry, expanding horizontally around its center only when needed so 15.5px names stay uniform. */
 function computeCardGeometries(
   nodes: ReadonlyArray<LayoutNode>,
   people: Map<string, GraphPerson>,
@@ -182,7 +182,6 @@ function computeCardGeometries(
     const neededTextW = measureBoldTextWidth(fullName, NAME_FONT_SIZE) + 18;
     const desiredW = Math.max(baseW, neededTextW + portraitW);
 
-    // Check neighbors on the same row so widening a box never overlaps an adjacent sibling/partner card.
     const rowKey = Math.round(node.y / 20) * 20;
     const siblings = rowNodes.get(rowKey) ?? [node];
     const idx = siblings.indexOf(node);
@@ -348,7 +347,7 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     parts.push(`<polyline points="${points}" fill="none" stroke="${BORDER}" stroke-width="1.6" marker-end="url(#kf-arrow)"${DASH[edge.style] ?? ''}/>`);
   }
 
-  // Person cards: every card uses the EXACT same font and size on 1 single line.
+  // Person cards: uniform font and size on 1 single line.
   for (const node of layout.nodes) {
     const person = people.get(node.personId);
     const geom = cardsByPerson.get(node.personId);
@@ -400,7 +399,6 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
     const totalTextH = nameLineH + detailLines.length * detailLineH;
     let baseline = Math.max(20, Math.round((cardH - totalTextH) / 2) + 14);
 
-    // If an extraordinarily long 35-char name can't widen further due to a tight neighbor, gently condense spacing rather than shrinking font size.
     const estimatedNameW = measureBoldTextWidth(fullName, NAME_FONT_SIZE);
     const textLengthAttr = estimatedNameW > maxTextWidth ? ` textLength="${maxTextWidth}" lengthAdjust="spacingAndGlyphs"` : '';
 
