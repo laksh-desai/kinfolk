@@ -36,15 +36,15 @@ const DECEASED_SILHOUETTE = '#7b818c';
 
 const TINT: Record<string, string> = {
   male: '#89CFF0',
-  female: '#FF99C8',
+  female: '#FFB8DA',
   other: '#d6dde8',
   unknown: '#d6dde8',
 };
 
-/** Noticeably lighter, gray-washed baby blue & rose pink for deceased cards. */
+/** Noticeably lighter, gray-washed baby blue & pastel pink for deceased cards. */
 const DECEASED_TINT: Record<string, string> = {
   male: '#c8dce8',
-  female: '#ead0de',
+  female: '#eedae4',
   other: '#d5dae2',
   unknown: '#d5dae2',
 };
