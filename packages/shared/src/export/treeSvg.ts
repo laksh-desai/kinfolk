@@ -259,7 +259,7 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
   const scale = Math.min(4, Math.max(1, Math.round((baseWidth / 1400) * 2) / 2));
   const headerHeight = Math.round(92 * scale);
   const hasFooter = Boolean(options.footer || options.confidential || options.logo);
-  const footerHeight = hasFooter ? Math.round(72 * scale) : 0;
+  const footerHeight = hasFooter ? Math.round(104 * scale) : 0;
 
   const innerWidth = Math.max(contentSpan, 680);
   const width = innerWidth + padding * 2;
@@ -422,31 +422,32 @@ export function treeSvg<P extends GraphPerson>(graph: GraphShape<P>, layout: Lay
 
   parts.push('</g>');
 
-  // Classic ATS print footer: Month/Year on bottom-left, CONFIDENTIAL bottom-center, ATS lockup bottom-right.
+  // Classic ATS print footer: Month Day / Year on bottom-left, CONFIDENTIAL bottom-center, ATS lockup bottom-right.
   if (hasFooter) {
     const footerTop = height - footerHeight;
-    const baseline = Math.round(height - 24 * scale);
+    const baseline = Math.round(height - 32 * scale);
     if (options.footer) {
       const footerLines = options.footer.split('\n');
+      const dateFontSize = Math.round(19 * scale);
       if (footerLines.length > 1) {
-        const line1Y = Math.round(baseline - 15 * scale);
+        const line1Y = Math.round(baseline - 22 * scale);
         parts.push(
-          `<text x="${padding}" y="${line1Y}" font-size="${Math.round(13 * scale)}" font-weight="700" text-anchor="middle" transform="translate(${Math.round(28 * scale)} 0)" fill="${INK}">${escape(footerLines[0] ?? '')}</text>`,
-          `<text x="${padding}" y="${baseline}" font-size="${Math.round(13 * scale)}" font-weight="700" text-anchor="middle" transform="translate(${Math.round(28 * scale)} 0)" fill="${INK}">${escape(footerLines[1] ?? '')}</text>`,
+          `<text x="${padding}" y="${line1Y}" font-size="${dateFontSize}" font-weight="700" fill="${INK}">${escape(footerLines[0] ?? '')}</text>`,
+          `<text x="${padding}" y="${baseline}" font-size="${dateFontSize}" font-weight="700" fill="${INK}">${escape(footerLines[1] ?? '')}</text>`,
         );
       } else {
         parts.push(
-          `<text x="${padding}" y="${baseline}" font-size="${Math.round(13 * scale)}" font-weight="700" fill="${INK}">${escape(options.footer)}</text>`,
+          `<text x="${padding}" y="${baseline}" font-size="${dateFontSize}" font-weight="700" fill="${INK}">${escape(options.footer)}</text>`,
         );
       }
     }
     if (options.confidential) {
       parts.push(
-        `<text x="${Math.round(width / 2)}" y="${baseline}" font-size="${Math.round(12 * scale)}" font-weight="700" letter-spacing="${(1.4 * scale).toFixed(1)}" text-anchor="middle" fill="${INK}">${escape(options.confidential)}</text>`,
+        `<text x="${Math.round(width / 2)}" y="${baseline}" font-size="${Math.round(18 * scale)}" font-weight="700" letter-spacing="${(2 * scale).toFixed(1)}" text-anchor="middle" fill="${INK}">${escape(options.confidential)}</text>`,
       );
     }
     if (options.logo) {
-      const logoHeight = Math.round(42 * scale);
+      const logoHeight = Math.round(64 * scale);
       const logoWidth = logoHeight * (900 / 214);
       parts.push(
         `<image href="${options.logo}" x="${Math.round(width - padding - logoWidth)}" y="${Math.round(footerTop + (footerHeight - logoHeight) / 2)}" width="${Math.round(logoWidth)}" height="${logoHeight}" preserveAspectRatio="xMidYMid meet"/>`,

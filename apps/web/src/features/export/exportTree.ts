@@ -166,13 +166,13 @@ export async function exportTree(format: ExportFormat, input: ExportInput, optio
   const [printMark, logo, photos] = await Promise.all([brandImage('/brand/ats-mark-print.png'), brandImage('/brand/ats-lockup.png'), loadPhotos(input.graph.people)]);
   const watermark = printMark ?? (await brandImage('/brand/ats-mark.png'));
   const now = new Date();
-  const monthLabel = now.toLocaleDateString('en-US', { month: 'long' });
+  const monthDayLabel = now.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
   const yearLabel = String(now.getFullYear());
 
   const svg = treeSvg(input.graph, input.layout, {
     title: input.treeName,
     relationOf: input.relationOf,
-    footer: `${monthLabel}\n${yearLabel}`,
+    footer: `${monthDayLabel}\n${yearLabel}`,
     confidential: 'CONFIDENTIAL',
     today: toCalendarDay(now),
     photoOf: (personId) => photos.get(personId) ?? null,
