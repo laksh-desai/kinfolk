@@ -1,8 +1,7 @@
-import { cardLabel, type CalendarDay } from '@kinfolk/shared/dates/partialDate';
+import { ageOn, formatNumericDate, type CalendarDay } from '@kinfolk/shared/dates/partialDate';
 import type { LayoutNode } from '@kinfolk/shared/layout/layoutTypes';
 import type { Person } from '@kinfolk/shared/schemas/person';
 import { memo, useId } from 'react';
-import { monogram } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { cx } from '../lib/cx';
 
@@ -23,34 +22,103 @@ interface PersonCardProps {
   onToggleCollapsed: (personId: string) => void;
 }
 
-const GENDER_MARK: Record<Person['gender'], { glyph: string; label: string } | null> = {
-  male: { glyph: '♂', label: 'male' },
-  female: { glyph: '♀', label: 'female' },
-  other: { glyph: '⚥', label: 'other gender' },
+const INK = '#1e2430';
+const MUTED = '#374151';
+const BORDER = '#2b3240';
+const SILHOUETTE = '#3b3838';
+
+const DECEASED_CARD_BG = '#e4e7ec';
+const DECEASED_INK = '#525b6b';
+const DECEASED_MUTED = '#6b7280';
+const DECEASED_BORDER = '#7c8594';
+const DECEASED_SILHOUETTE = '#7b818c';
+
+const TINT: Record<Person['gender'], string> = {
+  male: '#89CFF0',
+  female: '#FFB8DA',
+  other: '#d6dde8',
+  unknown: '#d6dde8',
+};
+
+const DECEASED_TINT: Record<Person['gender'], string> = {
+  male: '#c8dce8',
+  female: '#eedae4',
+  other: '#d5dae2',
+  unknown: '#d5dae2',
+};
+
+const GENDER_LABEL: Record<Person['gender'], string | null> = {
+  male: 'male',
+  female: 'female',
+  other: 'other gender',
   unknown: null,
 };
 
 /**
- * Blue for men, pink for women, the house accent for everyone else. It is an accent on the
- * monogram and the gender glyph, never the whole card: at sixty cards a wash of colour is
- * noise, and colour is never the only way to know — the card's description says it in words.
+ * Only show relationship labels visually on cards for generations UNDER the focus person / couple,
+ * matching the exported print sheet. Full relationship stays in `aria-label` for accessibility.
  */
-const GENDER_TINT: Record<Person['gender'], { circle: string; glyph: string }> = {
-  male: { circle: 'bg-male-soft text-male', glyph: 'text-male' },
-  female: { circle: 'bg-female-soft text-female', glyph: 'text-female' },
-  other: { circle: 'bg-accent-soft text-accent', glyph: 'text-ink-muted' },
-  unknown: { circle: 'bg-accent-soft text-accent', glyph: 'text-ink-muted' },
-};
+const DESCENDANT_RELATION_PATTERN =
+  /^(?:(?:former|adopted|adoptive|foster|step|great)[\s-]+)*(?:son|daughter|child|grandson|granddaughter|grandchild|son-in-law|daughter-in-law|child-in-law|grandson-in-law|granddaughter-in-law)$/i;
 
-function placeOf(person: Person): string | null {
-  const address = person.address;
-  if (address?.city) return [address.city, address.state ?? address.country].filter(Boolean).join(', ');
-  return person.birthPlace;
+function descendantFamilyLabel(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || /^self$/i.test(trimmed)) return null;
+  return DESCENDANT_RELATION_PATTERN.test(trimmed) ? trimmed : null;
+}
+
+function statusOrAgeLine(person: Person, today: CalendarDay): string | null {
+  if (person.lifeStatus === 'deceased') {
+    const deathText = formatNumericDate(person.deathDate, null);
+    return deathText ? `Deceased (${deathText})` : 'Deceased';
+  }
+  const birth = person.birthDate ?? (person.birthYear ? { year: person.birthYear, month: null, day: null, approximate: false } : null);
+  if (!birth) return null;
+  const age = ageOn(birth, today);
+  if (!age) return null;
+  return age.exact ? `Age ${age.years}` : `Age ~${age.years}`;
+}
+
+/** Balanced head-and-shoulders user silhouette matching the exported SVG card portrait strip. */
+function PortraitSilhouette({ width, height, fill }: { width: number; height: number; fill: string }) {
+  const cx = width / 2;
+  const cy = height / 2;
+  const unit = Math.min(width, height * 0.78);
+
+  const headR = unit * 0.19;
+  const headCy = cy - unit * 0.17;
+
+  const shoulderHalfW = unit * 0.34;
+  const shoulderTopY = headCy + headR + unit * 0.055;
+  const shoulderBottomY = cy + unit * 0.32;
+  const shoulderCurveY = shoulderTopY + (shoulderBottomY - shoulderTopY) * 0.52;
+
+  const d = [
+    `M ${(cx - shoulderHalfW).toFixed(1)} ${shoulderBottomY.toFixed(1)}`,
+    `C ${(cx - shoulderHalfW).toFixed(1)} ${shoulderCurveY.toFixed(1)}, ${(cx - shoulderHalfW * 0.62).toFixed(1)} ${shoulderTopY.toFixed(1)}, ${cx.toFixed(1)} ${shoulderTopY.toFixed(1)}`,
+    `C ${(cx + shoulderHalfW * 0.62).toFixed(1)} ${shoulderTopY.toFixed(1)}, ${(cx + shoulderHalfW).toFixed(1)} ${shoulderCurveY.toFixed(1)}, ${(cx + shoulderHalfW).toFixed(1)} ${shoulderBottomY.toFixed(1)}`,
+    'Z',
+  ].join(' ');
+
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className="block h-full w-full"
+    >
+      <circle cx={cx} cy={headCy} r={headR} fill={fill} />
+      <path d={d} fill={fill} />
+    </svg>
+  );
 }
 
 /**
- * One person on the canvas. The whole card is a real button: named by the person, described by
- * their dates, place, and relationship. Nothing on it depends on hover.
+ * One person on the canvas, styled identically to the exported print sheet (white info panel
+ * on the left, Baby Blue / Pastel Pink portrait panel on the right, 1-line name, MM/DD/YYYY dates).
  */
 export const PersonCard = memo(function PersonCard({
   node,
@@ -68,16 +136,32 @@ export const PersonCard = memo(function PersonCard({
 }: PersonCardProps) {
   const detailsId = useId();
   const deceased = person.lifeStatus === 'deceased';
-  const years = cardLabel(person, today);
-  const place = placeOf(person);
-  const gender = GENDER_MARK[person.gender];
+  const visibleRelation = !isFocus ? descendantFamilyLabel(relation) : null;
+  const statusOrAge = statusOrAgeLine(person, today);
+  const birthText = formatNumericDate(person.birthDate, person.birthYear);
+  const genderWord = GENDER_LABEL[person.gender];
   const twin = node.multipleBirthId !== null;
-  const initials = person.isPlaceholder && !person.firstName ? '?' : monogram(name);
+
+  const cardW = Math.round(node.width);
+  const cardH = Math.round(node.height);
+  const portraitW = Math.min(Math.round(cardH * 0.72), Math.round(cardW * 0.24));
+
+  const cardFill = deceased ? DECEASED_CARD_BG : '#ffffff';
+  const borderColor = deceased ? DECEASED_BORDER : BORDER;
+  const panelTint = deceased ? DECEASED_TINT[person.gender] : TINT[person.gender];
+  const primaryInk = deceased ? DECEASED_INK : INK;
+  const secondaryInk = deceased ? DECEASED_MUTED : MUTED;
+  const silhouetteFill = deceased ? DECEASED_SILHOUETTE : SILHOUETTE;
 
   return (
     <div
       className="absolute"
-      style={{ transform: `translate(${node.x}px, ${node.y}px)`, width: node.width, height: node.height, transition: 'transform 220ms ease' }}
+      style={{
+        transform: `translate(${node.x}px, ${node.y}px)`,
+        width: cardW,
+        height: cardH,
+        transition: 'transform 220ms ease',
+      }}
     >
       <button
         type="button"
@@ -87,61 +171,71 @@ export const PersonCard = memo(function PersonCard({
         aria-describedby={detailsId}
         aria-current={isSelected ? 'true' : undefined}
         onClick={() => onSelect(person.id)}
+        style={{
+          backgroundColor: cardFill,
+          borderColor,
+          borderStyle: person.isPlaceholder ? 'dashed' : 'solid',
+          fontFamily: "'Segoe UI', Helvetica, Arial, sans-serif",
+        }}
         className={cx(
-          'group relative flex h-full w-full items-start gap-3 overflow-hidden rounded-card border-2 py-3 pl-4 pr-3 text-left shadow-card transition-[opacity,box-shadow] duration-150',
-          person.isPlaceholder ? 'bg-surface/60' : deceased ? 'bg-sunken' : 'bg-surface',
-          // The client household is told by its border; selection by the ring, so the two never read alike.
-          person.isPlaceholder ? 'border-dashed border-line-strong' : isSelected || isClient ? 'border-accent' : deceased ? 'border-line-strong' : 'border-line',
-          isSelected && 'ring-4 ring-accent/30',
+          'group relative flex h-full w-full items-stretch overflow-hidden border-[1.5px] p-0 text-center transition-[opacity,box-shadow] duration-150 focus:outline-none',
+          isSelected && 'ring-4 ring-accent/40',
           dimmed && 'opacity-40',
         )}
       >
-        {/* A slim rule in the person's colour on the card's edge — the same mark the export prints (ADR 033). */}
-        {person.gender === 'male' || person.gender === 'female' ? (
-          <span aria-hidden="true" className={cx('absolute bottom-3 left-0 top-3 w-1 rounded-r', person.gender === 'male' ? 'bg-male' : 'bg-female', deceased && 'opacity-60')} />
-        ) : null}
-        {person.photoUrl ? (
-          <img src={person.photoUrl} alt="" className={cx('size-12 shrink-0 rounded-full object-cover', deceased && 'grayscale')} />
-        ) : (
+        {/* Left info panel */}
+        <span className="flex min-w-0 flex-1 flex-col items-center justify-center px-2 py-1.5">
           <span
-            aria-hidden="true"
-            className={cx(
-              'inline-flex size-12 shrink-0 items-center justify-center rounded-full text-lg font-semibold',
-              person.isPlaceholder ? 'border-2 border-dashed border-line-strong text-ink-muted' : GENDER_TINT[person.gender].circle,
-              deceased && !person.isPlaceholder && 'opacity-80',
-            )}
+            style={{ color: primaryInk, fontSize: '15.5px', lineHeight: '19px' }}
+            className={cx('w-full whitespace-nowrap font-bold', person.isPlaceholder && 'italic')}
           >
-            {initials}
+            {name}
           </span>
-        )}
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className={cx('truncate text-base font-semibold leading-snug', person.isPlaceholder ? 'italic text-ink-muted' : 'text-ink')}>{name}</span>
-          <span id={detailsId} className="flex min-w-0 flex-col text-sm leading-tight text-ink-muted">
+          <span id={detailsId} className="flex w-full flex-col items-center">
             {deceased ? <span className="sr-only">Deceased. </span> : null}
-            {years ? <span className={cx('truncate', deceased && 'text-ink')}>{years}</span> : null}
-            {place ? <span className="truncate">{place}</span> : null}
-            {relation && !isFocus ? <span className="truncate font-medium text-accent">{relation}</span> : null}
-            {gender ? <span className="sr-only">, {gender.label}</span> : null}
+            {visibleRelation ? (
+              <span style={{ color: secondaryInk, fontSize: '14px', lineHeight: '17px' }} className="whitespace-nowrap font-bold">
+                {visibleRelation}
+              </span>
+            ) : null}
+            {statusOrAge ? (
+              <span style={{ color: primaryInk, fontSize: '14.5px', lineHeight: '17.5px' }} className="whitespace-nowrap font-semibold">
+                {statusOrAge}
+              </span>
+            ) : null}
+            {birthText ? (
+              <span style={{ color: secondaryInk, fontSize: '14.5px', lineHeight: '17.5px' }} className="whitespace-nowrap font-medium">
+                {birthText}
+              </span>
+            ) : null}
+            {genderWord ? <span className="sr-only">, {genderWord}</span> : null}
             {twin ? <span className="sr-only">, multiple birth</span> : null}
           </span>
         </span>
-        <span className="absolute right-2 top-2 flex items-center gap-1" aria-hidden="true">
-          {twin ? <span className="rounded-full bg-info-soft px-1.5 text-xs font-semibold text-info">Twin</span> : null}
-          {gender ? <span className={cx('text-sm leading-none', GENDER_TINT[person.gender].glyph)}>{gender.glyph}</span> : null}
+
+        {/* Right gender-colored portrait / silhouette strip */}
+        <span
+          aria-hidden="true"
+          style={{
+            width: portraitW,
+            minWidth: portraitW,
+            backgroundColor: panelTint,
+            borderLeft: `1.5px solid ${borderColor}`,
+          }}
+          className="relative flex h-full shrink-0 items-center justify-center overflow-hidden"
+        >
+          {person.photoUrl ? (
+            <img
+              src={person.photoUrl}
+              alt=""
+              className={cx('h-full w-full object-cover', deceased && 'grayscale opacity-75')}
+            />
+          ) : (
+            <PortraitSilhouette width={portraitW} height={cardH} fill={silhouetteFill} />
+          )}
         </span>
-        {isFocus || isClient ? (
-          <span
-            className={cx(
-              'absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
-              isFocus ? 'bg-accent text-on-accent' : 'border border-accent text-accent',
-            )}
-            aria-hidden="true"
-          >
-            <Icon name={isFocus ? 'target' : 'heart'} className="size-3.5" />
-            {isFocus ? 'Focus' : 'Client'}
-          </span>
-        ) : null}
       </button>
+
       {node.hiddenCount > 0 ? (
         <button
           type="button"
@@ -150,7 +244,7 @@ export const PersonCard = memo(function PersonCard({
           aria-label={`Show ${node.hiddenCount} hidden ${node.hiddenCount === 1 ? 'relative' : 'relatives'} of ${name}`}
           className="absolute -bottom-5 left-1/2 inline-flex min-h-8 -translate-x-1/2 items-center gap-1 rounded-full border border-line-strong bg-surface px-3 text-sm font-semibold text-ink shadow-card hover:bg-sunken"
         >
-          <Icon name="expand" className="size-4" />+{node.hiddenCount}
+          <Icon name="expand" className="h-4 w-4" />+{node.hiddenCount}
         </button>
       ) : null}
     </div>

@@ -347,11 +347,9 @@ export function TreeCanvas({ treeId, view, selectedId, onSelect, highlightPath =
       onPointerUp={onPointerUp}
       onPointerCancel={() => (drag.current = null)}
       onContextMenu={onContextMenu}
-      className="relative h-full w-full touch-none select-none overflow-hidden bg-canvas"
+      className="relative h-full w-full touch-none select-none overflow-hidden bg-white"
       style={{
-        // A fixed dot pattern: moving it with the viewport repainted the whole canvas every frame.
-        backgroundImage: 'radial-gradient(var(--kf-canvas-grid) 1.2px, transparent 1.2px)',
-        backgroundSize: '24px 24px',
+        backgroundColor: '#ffffff',
         cursor: drag.current?.moved ? 'grabbing' : 'grab',
       }}
     >
