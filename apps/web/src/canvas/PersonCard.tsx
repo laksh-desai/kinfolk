@@ -73,7 +73,7 @@ function statusOrAgeLine(person: Person, today: CalendarDay): string | null {
     const deathText = formatNumericDate(person.deathDate, null);
     return deathText ? `Deceased (${deathText})` : 'Deceased';
   }
-  const birth = person.birthDate ?? (person.birthYear ? { year: person.birthYear, month: null, day: null, approximate: false } : null);
+  const birth = person.birthDate;
   if (!birth) return null;
   const age = ageOn(birth, today);
   if (!age) return null;
@@ -138,7 +138,7 @@ export const PersonCard = memo(function PersonCard({
   const deceased = person.lifeStatus === 'deceased';
   const visibleRelation = !isFocus ? descendantFamilyLabel(relation) : null;
   const statusOrAge = statusOrAgeLine(person, today);
-  const birthText = formatNumericDate(person.birthDate, person.birthYear);
+  const birthText = formatNumericDate(person.birthDate);
   const genderWord = GENDER_LABEL[person.gender];
   const twin = node.multipleBirthId !== null;
 
