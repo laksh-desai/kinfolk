@@ -28,8 +28,8 @@ const BORDER = '#2b3240';
 const SILHOUETTE = '#3b3838';
 
 const DECEASED_CARD_BG = '#e4e7ec';
-const DECEASED_INK = '#525b6b';
-const DECEASED_MUTED = '#6b7280';
+const DECEASED_INK = '#3f4756';
+const DECEASED_MUTED = '#4b5563';
 const DECEASED_BORDER = '#7c8594';
 const DECEASED_SILHOUETTE = '#7b818c';
 
