@@ -47,6 +47,10 @@ export function PersonActions({ tree, person, name, isFocus, focusId, hasDescend
                 {primitive.label}
               </Link>
             ))}
+            <Link to={`${base}/add/child?pet=1`} className={buttonClasses('secondary', 'justify-start px-3')}>
+              <Icon name="user-plus" />
+              Add pet
+            </Link>
           </div>
           <Link to={`${base}/add`} className={buttonClasses('ghost', 'justify-start px-3')}>
             <Icon name="users" />

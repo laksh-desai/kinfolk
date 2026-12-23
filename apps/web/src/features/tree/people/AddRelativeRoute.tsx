@@ -3,7 +3,7 @@ import { blankPerson, PlanError } from '@kinfolk/shared/relatives/planState';
 import type { ParentChildKind } from '@kinfolk/shared/schemas/parentChild';
 import { quickAddSchema, quickAddToFields, type QuickAddValues } from '@kinfolk/shared/schemas/personForm';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { CheckboxField } from '../../../components/CheckboxField';
 import { FormAlert } from '../../../components/FormAlert';
@@ -22,8 +22,6 @@ import { resolveConnection, type ConnectionAnswers } from './resolveConnection';
 
 const INHERITS_LAST_NAME = new Set<RelationKey>(['child', 'son', 'daughter', 'adopted-child', 'sibling', 'brother', 'sister', 'father', 'grandchild']);
 
-// Relations that come in batches — five siblings, four children — keep the form open by default,
-// so each is one name and one Enter (SPEC §5.3: "enter five siblings in a row without reopening").
 const CHAINS_BY_DEFAULT = new Set<RelationKey>(['sibling', 'brother', 'sister', 'child', 'son', 'daughter', 'adopted-child']);
 
 const PARENT_KINDS: Array<{ value: ParentChildKind; label: string }> = [
@@ -35,31 +33,25 @@ const PARENT_KINDS: Array<{ value: ParentChildKind; label: string }> = [
 
 const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 
-/** The placeholder part of a plan summary: "an unnamed parent for Hari and …". */
 function placeholderPhrase(summary: string): string | null {
   return /we also added (.+) — you can name/.exec(summary)?.[1] ?? null;
 }
 
-/**
- * Add relative (SPEC §4.2): pick how they connect (only when there's a real choice), then quick
- * add. The app resolves the relationship into graph edges, creating and naming any placeholders.
- * Addressable at /trees/:treeId/people/:personId/add/:relation.
- */
 export function Component() {
   const { personId = '', relation: relationParam = '' } = useParams();
+  const [searchParams] = useSearchParams();
+  const isPet = searchParams.get('pet') === '1';
   const { view, tree } = useTreeOutlet();
   const navigate = useNavigate();
   const anchor = view.index.person(personId);
   const requested = (RELATION_KEYS as readonly string[]).includes(relationParam) ? (relationParam as RelationKey) : null;
   const spec = RELATIONS.find((entry) => entry.key === requested);
-  // "Add partner" asks what kind of partnership; the choice picks the specific relation to plan.
   const [partnerKind, setPartnerKind] = useState<'spouse' | 'unmarried-partner' | 'former-spouse'>('spouse');
   const relation = requested === 'partner' ? partnerKind : requested;
   const [answers, setAnswers] = useState<ConnectionAnswers>({});
   const [siblingInLawVia, setSiblingInLawVia] = useState<'partner' | 'sibling'>('partner');
   const [kind, setKind] = useState<ParentChildKind>('adopted');
   const [addAnother, setAddAnother] = useState(() => Boolean(requested && CHAINS_BY_DEFAULT.has(requested)));
-  /** Everyone added since the form opened, so a run of entries can be checked and revisited. */
   const [added, setAdded] = useState<Array<{ id: string; name: string }>>([]);
   const next = useRef<'panel' | 'details'>('panel');
 
@@ -68,8 +60,6 @@ export function Component() {
     [view.graph, anchor, relation, answers, siblingInLawVia],
   );
 
-  // Dry run with a blank person: tells the user which placeholders will be created, and whether
-  // the relationship needs a different parent kind, before they type anything.
   const preview = useMemo(() => {
     if (!anchor || !relation || !connection) return null;
     const request = { anchorId: anchor.id, relation, person: blankPerson('00000000-0000-4000-8000-000000000000', { firstName: 'Someone' }), via: connection.via, siblingInLawVia };
@@ -90,8 +80,8 @@ export function Component() {
 
   const initialValues: QuickAddValues = {
     firstName: '',
-    lastName: relation && INHERITS_LAST_NAME.has(relation) ? (anchor?.lastName ?? '') : '',
-    gender: spec?.gender ?? 'unknown',
+    lastName: !isPet && relation && INHERITS_LAST_NAME.has(relation) ? (anchor?.lastName ?? '') : '',
+    gender: isPet ? 'pet' : (spec?.gender ?? 'unknown'),
     lifeStatus: 'living',
     birthDay: '',
     birthMonth: '',
@@ -117,7 +107,7 @@ export function Component() {
       } else if (addAnother) {
         const name = [values.firstName, values.lastName].filter(Boolean).join(' ').trim();
         setAdded((list) => [...list, { id: plan.personId, name }]);
-        announce(`Added ${name}. Ready for the next ${spec?.label.toLowerCase() ?? 'person'}.`);
+        announce(`Added ${name}. Ready for the next ${isPet ? 'pet' : (spec?.label.toLowerCase() ?? 'person')}.`);
         form.reset(initialValues);
         requestAnimationFrame(() => document.getElementById('quick-add-firstName')?.focus());
       } else {
@@ -127,16 +117,14 @@ export function Component() {
     },
   });
 
-  // A different person or relation starts fresh. Focus goes straight to the name field: the
-  // connection questions above it already have sensible answers, and entry speed matters (SPEC §5.3).
   useEffect(() => {
     setAnswers({});
     setAddAnother(Boolean(requested && CHAINS_BY_DEFAULT.has(requested)));
     setAdded([]);
     form.reset(initialValues);
     document.getElementById('quick-add-firstName')?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the URL names a different person or relation
-  }, [requested, personId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the URL names a different person, relation, or pet mode
+  }, [requested, personId, isPet]);
 
   if (!anchor) return <PersonNotFound treeId={tree.id} />;
   const anchorName = view.names.get(anchor.id) ?? '';
@@ -150,10 +138,9 @@ export function Component() {
   }
   if (!canEditTree(tree)) return <ReadOnlyPanel tree={tree} personId={anchor.id} />;
 
-  const word = spec.label.toLowerCase();
+  const word = isPet ? 'pet' : spec.label.toLowerCase();
   const phrase = preview?.plan ? placeholderPhrase(preview.plan.summary) : null;
   const onAnswer = (key: keyof Via, value: string) => setAnswers((current) => ({ ...current, [key]: value }));
-  // After a run of entries, closing lands on the last person added rather than back on the anchor.
   const last = added[added.length - 1];
 
   return (
@@ -242,4 +229,3 @@ export function Component() {
     </PanelShell>
   );
 }
-
