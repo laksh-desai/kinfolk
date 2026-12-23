@@ -171,7 +171,7 @@ export const PersonCard = memo(function PersonCard({
         type="button"
         data-person-id={person.id}
         tabIndex={isTabStop ? 0 : -1}
-        aria-label={`${name}${visibleRelation ? `, ${visibleRelation}` : ''}${isFocus ? ', focus person' : ''}${isClient && !isFocus ? ', client' : ''}`}
+        aria-label={`${name}${person.gender !== 'pet' && relation ? `, ${relation}` : ''}${isFocus ? ', focus person' : ''}${isClient && !isFocus ? ', client' : ''}`}
         aria-describedby={detailsId}
         aria-current={isSelected ? 'true' : undefined}
         onClick={() => onSelect(person.id)}
