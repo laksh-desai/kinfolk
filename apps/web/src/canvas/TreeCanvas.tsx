@@ -46,9 +46,9 @@ interface TreeCanvasProps {
 const FALLBACK_SIZE: Size = { width: 1024, height: 700 };
 
 /**
- * The tree canvas: absolutely positioned cards over one SVG edge layer, inside a single
- * CSS-transformed pan/zoom layer. There is no fixed stage; the canvas fills its container
- * and opens fitted to the tree.
+- The tree canvas: absolutely positioned cards over one SVG edge layer, inside a single
+- CSS-transformed pan/zoom layer. There is no fixed stage; the canvas fills its container
+- and opens fitted to the tree.
  */
 export function TreeCanvas({ treeId, view, selectedId, onSelect, highlightPath = null, cardMenuItems }: TreeCanvasProps) {
   const { layout, graph, names, relationToFocus, marriedInBranches, clientHousehold } = view;
@@ -182,7 +182,12 @@ export function TreeCanvas({ treeId, view, selectedId, onSelect, highlightPath =
     setViewport((current) => zoomAt(current, steppedScale(current.scale, direction), effectiveSize.width / 2, effectiveSize.height / 2));
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || (event.target as HTMLElement).closest('button, a, input, [data-canvas-overlay]')) return;
+    if (
+      event.button !== 0 ||
+      (event.target as HTMLElement).closest('button, a, input, [data-canvas-overlay], [role="menu"], [role="menuitem"], [data-radix-popper-content-wrapper]')
+    ) {
+      return;
+    }
     drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
