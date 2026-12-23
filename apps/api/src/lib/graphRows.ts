@@ -26,8 +26,6 @@ function json(value: unknown): Prisma.InputJsonValue | typeof Prisma.DbNull {
   return value === null || value === undefined ? Prisma.DbNull : (value as Prisma.InputJsonValue);
 }
 
-const toPrismaGender = (gender: Person['gender']): PersonRow['gender'] => (gender === 'pet' ? 'other' : gender);
-
 export function personFromRow(row: PersonRow): Person {
   return {
     id: row.id,
@@ -67,7 +65,7 @@ export function personCreateData(treeId: string, person: Person): Prisma.PersonU
     maidenName: person.maidenName,
     nickname: person.nickname,
     suffix: person.suffix,
-    gender: toPrismaGender(person.gender),
+    gender: person.gender,
     lifeStatus: person.lifeStatus,
     ...dateColumns('birth', person.birthDate),
     ...dateColumns('death', person.deathDate),
@@ -88,10 +86,9 @@ export function personCreateData(treeId: string, person: Person): Prisma.PersonU
 }
 
 export function personUpdateData(patch: PersonPatch): Prisma.PersonUncheckedUpdateManyInput {
-  const { birthDate, deathDate, address, details, socials, gender, ...scalars } = patch;
+  const { birthDate, deathDate, address, details, socials, ...scalars } = patch;
   return {
     ...scalars,
-    ...(gender !== undefined ? { gender: toPrismaGender(gender) } : {}),
     ...dateColumns('birth', birthDate),
     ...dateColumns('death', deathDate),
     ...(address !== undefined ? { address: json(address) } : {}),

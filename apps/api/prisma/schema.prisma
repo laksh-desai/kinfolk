@@ -94,6 +94,7 @@ enum Gender {
   male
   female
   other
+  pet
   unknown
 }
 
