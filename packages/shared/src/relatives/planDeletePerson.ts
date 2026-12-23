@@ -9,15 +9,9 @@ export interface NamedPerson {
   name: string;
 }
 
-export interface DeletionRelationship {
-  id: string;
-  name: string;
-  label: string;
-}
-
 export interface DeletionImpact {
   name: string;
-  relationships: DeletionRelationship[];
+  relationships: string[];
   descendants: NamedPerson[];
   wouldOrphan: NamedPerson[];
   modes: DeleteMode[];
@@ -82,7 +76,7 @@ export function deletionImpact(graph: TreeGraph, personId: string): DeletionImpa
   const person = peopleById.get(personId);
   const name = person ? displayName(person) : 'Unnamed person';
 
-  const relationships: DeletionRelationship[] = [];
+  const relationships: string[] = [];
   const personUnions = graph.unions.filter((union) => union.partnerAId === personId || union.partnerBId === personId);
   const personUnionIds = new Set(personUnions.map((union) => union.id));
 
@@ -90,7 +84,7 @@ export function deletionImpact(graph: TreeGraph, personId: string): DeletionImpa
     const partnerId = union.partnerAId === personId ? union.partnerBId : union.partnerAId;
     const partner = partnerId ? peopleById.get(partnerId) : undefined;
     if (partner) {
-      relationships.push({ id: partner.id, name: displayName(partner), label: SPOUSE_LABEL[partner.gender] });
+      relationships.push(`${SPOUSE_LABEL[partner.gender]}: ${displayName(partner)}`);
     }
   }
 
@@ -98,7 +92,7 @@ export function deletionImpact(graph: TreeGraph, personId: string): DeletionImpa
     if (personUnionIds.has(edge.unionId)) {
       const child = peopleById.get(edge.childId);
       if (child) {
-        relationships.push({ id: child.id, name: displayName(child), label: CHILD_LABEL[child.gender] });
+        relationships.push(`${CHILD_LABEL[child.gender]}: ${displayName(child)}`);
       }
     } else if (edge.childId === personId) {
       const union = graph.unions.find((candidate) => candidate.id === edge.unionId);
@@ -106,7 +100,7 @@ export function deletionImpact(graph: TreeGraph, personId: string): DeletionImpa
         for (const parentId of [union.partnerAId, union.partnerBId]) {
           const parent = parentId ? peopleById.get(parentId) : undefined;
           if (parent) {
-            relationships.push({ id: parent.id, name: displayName(parent), label: PARENT_LABEL[parent.gender] });
+            relationships.push(`${PARENT_LABEL[parent.gender]}: ${displayName(parent)}`);
           }
         }
       }
