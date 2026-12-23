@@ -6,6 +6,7 @@ import { MONTH_OPTIONS } from './DateFields';
 export const GENDER_OPTIONS = [
   { value: 'female', label: 'Female' },
   { value: 'male', label: 'Male' },
+  { value: 'pet', label: 'Pet' },
   { value: 'other', label: 'Other' },
   { value: 'unknown', label: 'Unknown' },
 ] as const;
@@ -26,7 +27,6 @@ export const QUICK_ADD_LABELS = {
   birthYear: 'Year',
 };
 
-/** The quick-add fields (SPEC §5.3): name, gender, living or deceased, date of birth. */
 export function QuickAddFields({ field }: { field: (name: string) => FieldProps }) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -41,7 +41,7 @@ export function QuickAddFields({ field }: { field: (name: string) => FieldProps 
           <TextField field={field('birthDay')} label={QUICK_ADD_LABELS.birthDay} optionalMark inputMode="numeric" maxLength={2} autoComplete="off" />
           <TextField field={field('birthYear')} label={QUICK_ADD_LABELS.birthYear} optionalMark inputMode="numeric" maxLength={4} autoComplete="off" />
         </div>
-        <p className="text-sm text-ink-muted">A year on its own is fine — add the day and month whenever you know them.</p>
+        <p className="text-sm text-ink-muted">Year is optional — month and day alone are fine too.</p>
       </fieldset>
     </div>
   );

@@ -9,11 +9,12 @@ import { parseInput } from '../../lib/validate';
 import { requireAuth } from '../auth/authenticate';
 import { commitChangeSet, loadGraph } from '../graph/graphService';
 
-export function toTreeDto(tree: TreeWithOwner, role: TreeRole): TreeDto {
+export function toTreeDto(tree: TreeWithOwner & { designation?: TreeDto['designation'] }, role: TreeRole): TreeDto {
   return {
     id: tree.id,
     name: tree.name,
     description: tree.description,
+    designation: tree.designation ?? null,
     status: tree.status,
     focusPersonId: tree.focusPersonId,
     version: tree.version,
@@ -29,7 +30,6 @@ export async function treeRoutes(app: FastifyInstance, opts: { deps: AppDeps }) 
   const { deps } = opts;
   const ownerInclude = { owner: { select: { id: true, firstName: true, lastName: true } }, _count: { select: { people: true } } } as const;
 
-  /** Every tree the caller owns or has active access to, newest activity first. */
   app.get('/api/trees', async (request): Promise<{ trees: TreeSummaryDto[] }> => {
     const { user } = requireAuth(request);
     const [owned, shared] = await Promise.all([
@@ -52,13 +52,17 @@ export async function treeRoutes(app: FastifyInstance, opts: { deps: AppDeps }) 
     const { user } = requireAuth(request);
     const input = parseInput(createTreeSchema, request.body);
     const tree = await deps.prisma.tree.create({
-      data: { name: input.name, description: input.description, ownerId: user.id },
+      data: {
+        name: input.name,
+        description: input.description,
+        ownerId: user.id,
+        ...(input.designation !== undefined ? { designation: input.designation } : {}),
+      } as never,
       include: { owner: { select: { id: true, firstName: true, lastName: true } } },
     });
     await deps.prisma.auditEvent.create({
       data: { treeId: tree.id, actorId: user.id, action: 'tree.create', targetType: 'tree', targetId: tree.id, after: { name: tree.name } },
     });
-    // Invitees who build their own tree advance their invitation (SPEC §5.5).
     await deps.prisma.invitation.updateMany({
       where: { inviteeUserId: user.id, stage: 'joined', revokedAt: null },
       data: { stage: 'tree_created', treeCreatedAt: deps.now(), inviteeTreeId: tree.id },
@@ -78,7 +82,11 @@ export async function treeRoutes(app: FastifyInstance, opts: { deps: AppDeps }) 
     const input = parseInput(updateTreeSchema, request.body);
     const updated = await deps.prisma.tree.update({
       where: { id: tree.id },
-      data: { ...(input.name !== undefined ? { name: input.name } : {}), ...(input.description !== undefined ? { description: input.description } : {}) },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.designation !== undefined ? { designation: input.designation } : {}),
+      } as never,
       include: { owner: { select: { id: true, firstName: true, lastName: true } } },
     });
     await deps.prisma.auditEvent.create({

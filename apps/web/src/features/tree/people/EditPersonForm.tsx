@@ -52,6 +52,7 @@ export const PERSON_FORM_LABELS: Record<string, string> = {
   hobbies: 'Hobbies',
   favoriteDestination: 'Favorite destination',
   favoriteFood: 'Favorite food',
+  foodAllergies: 'Food allergies',
   favoriteMusic: 'Favorite music',
   specialNeeds: 'Special needs',
   facebook: 'Facebook',
@@ -62,7 +63,6 @@ export const PERSON_FORM_LABELS: Record<string, string> = {
   notes: 'Notes',
 };
 
-/** The person form itself; EditPersonRoute renders it once the person and permissions check out. */
 export function EditPersonForm({ person }: { person: Person }) {
   const personId = person.id;
   const { view, tree } = useTreeOutlet();
@@ -205,6 +205,7 @@ export function EditPersonForm({ person }: { person: Person }) {
             <TextAreaField field={form.field('hobbies')} label="Hobbies" optionalMark rows={2} className="sm:col-span-2" />
             <TextField field={form.field('favoriteDestination')} label="Favorite destination" optionalMark autoComplete="off" />
             <TextField field={form.field('favoriteFood')} label="Favorite food" optionalMark autoComplete="off" />
+            <TextAreaField field={form.field('foodAllergies')} label="Food allergies" optionalMark rows={2} className="sm:col-span-2" />
             <TextField field={form.field('favoriteMusic')} label="Favorite music" optionalMark autoComplete="off" />
             <TextAreaField field={form.field('specialNeeds')} label="Special needs" optionalMark rows={2} className="sm:col-span-2" />
             <TextField field={form.field('facebook')} label="Facebook" optionalMark autoComplete="off" />

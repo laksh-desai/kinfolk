@@ -11,12 +11,6 @@ import {
   type PersonSocials,
 } from './person';
 
-/**
- * Form-shaped person schemas: every input is a string, exactly as typed. They reuse the field
- * rules in person.ts (the same ones the API applies to ChangeOps) and add the messages a person
- * filling in the form needs, attached to the precise field.
- */
-
 const text = (max: number, label: string) => z.string().trim().max(max, `${label} must be ${max} characters or fewer.`);
 
 export const yearText = (label: string) =>
@@ -27,17 +21,13 @@ export const yearText = (label: string) =>
       message: `Enter the ${label} as a four-digit year, like 1962.`,
     });
 
-/**
- * Day, month and year are all optional, but they have to make sense together. `prefix` names
- * the fields (`${prefix}Day` …) and `label` the date in messages ("birth", "start").
- */
-export function checkDate(ctx: z.RefinementCtx, prefix: string, label: string, parts: { day: string; month: string; year: string }): void {
+export function checkDate(ctx: z.RefinementCtx, prefix: string, _label: string, parts: { day: string; month: string; year: string }): void {
   const { day, month, year } = parts;
-  if ((day || month) && !year) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [`${prefix}Year`], message: `Enter the ${label} year too, or clear the day and month.` });
   if (day && !month) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [`${prefix}Month`], message: 'Choose a month to go with the day.' });
   if (day && !/^\d{1,2}$/.test(day)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [`${prefix}Day`], message: 'Enter the day as a number from 1 to 31.' });
-  if (day && month && /^\d{4}$/.test(year) && /^\d{1,2}$/.test(day)) {
-    const max = daysInMonth(Number(year), Number(month));
+  if (day && month && /^\d{1,2}$/.test(day)) {
+    const parsedYear = /^\d{4}$/.test(year) ? Number(year) : null;
+    const max = daysInMonth(parsedYear, Number(month));
     if (Number(day) < 1 || Number(day) > max) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: [`${prefix}Day`], message: `That month only has ${max} days.` });
     }
@@ -47,14 +37,13 @@ export function checkDate(ctx: z.RefinementCtx, prefix: string, label: string, p
 const quickAddFields = z.object({
   firstName: z.string().trim().min(1, 'Enter a first name.').max(100, 'Use 100 characters or fewer for the first name.'),
   lastName: text(100, 'Last name'),
-  gender: z.enum(GENDERS, { errorMap: () => ({ message: 'Choose a gender, or “Unknown”.' }) }),
+  gender: z.enum(GENDERS, { errorMap: () => ({ message: 'Choose a gender, pet, or “Unknown”.' }) }),
   lifeStatus: z.enum(LIFE_STATUSES, { errorMap: () => ({ message: 'Choose living, deceased, or unknown.' }) }),
   birthDay: z.string().trim(),
   birthMonth: z.string().trim(),
   birthYear: yearText('birth year'),
 });
 
-/** Quick add (SPEC §5.3): a name and as much of the date of birth as the person knows. */
 export const quickAddSchema = quickAddFields.superRefine((values, ctx) =>
   checkDate(ctx, 'birth', 'birth', { day: values.birthDay, month: values.birthMonth, year: values.birthYear }),
 );
@@ -104,6 +93,7 @@ export const personFormSchema = z
     hobbies: text(1000, 'Hobbies'),
     favoriteDestination: text(300, 'Favorite destination'),
     favoriteFood: text(300, 'Favorite food'),
+    foodAllergies: text(1000, 'Food allergies'),
     favoriteMusic: text(300, 'Favorite music'),
     specialNeeds: text(2000, 'Special needs'),
     facebook: text(300, 'Facebook'),
@@ -135,7 +125,7 @@ export function dateToParts(date: PartialDate | null) {
   return {
     day: date?.day ? String(date.day) : '',
     month: date?.month ? String(date.month) : '',
-    year: date ? String(date.year) : '',
+    year: date?.year != null ? String(date.year) : '',
     approximate: date?.approximate ?? false,
   };
 }
@@ -175,6 +165,7 @@ export function personToFormValues(person: Person): PersonFormValues {
     hobbies: orEmpty(person.details?.hobbies),
     favoriteDestination: orEmpty(person.details?.favoriteDestination),
     favoriteFood: orEmpty(person.details?.favoriteFood),
+    foodAllergies: orEmpty(person.details?.foodAllergies),
     favoriteMusic: orEmpty(person.details?.favoriteMusic),
     specialNeeds: orEmpty(person.details?.specialNeeds),
     facebook: orEmpty(person.socials?.facebook),
@@ -188,15 +179,17 @@ export function personToFormValues(person: Person): PersonFormValues {
 const nullIfEmpty = (value: string) => (value.trim() === '' ? null : value.trim());
 
 export function partsToDate(day: string, month: string, year: string, approximate: boolean): PartialDate | null {
-  if (!year) return null;
-  return { year: Number(year), month: month ? Number(month) : null, day: month && day ? Number(day) : null, approximate };
+  const parsedYear = year.trim() ? Number(year.trim()) : null;
+  const parsedMonth = month.trim() ? Number(month.trim()) : null;
+  const parsedDay = parsedMonth && day.trim() ? Number(day.trim()) : null;
+  if (parsedYear === null && parsedMonth === null) return null;
+  return { year: parsedYear, month: parsedMonth, day: parsedDay, approximate };
 }
 
 function allNull<T extends object>(value: T): T | null {
   return Object.values(value).every((entry) => entry === null) ? null : value;
 }
 
-/** Turns validated form values into person fields. */
 export function formValuesToFields(values: z.output<typeof personFormSchema>): PersonPatch {
   const address: Address = {
     formatted: nullIfEmpty(values.addressFormatted),
@@ -212,6 +205,7 @@ export function formValuesToFields(values: z.output<typeof personFormSchema>): P
     hobbies: nullIfEmpty(values.hobbies),
     favoriteDestination: nullIfEmpty(values.favoriteDestination),
     favoriteFood: nullIfEmpty(values.favoriteFood),
+    foodAllergies: nullIfEmpty(values.foodAllergies),
     favoriteMusic: nullIfEmpty(values.favoriteMusic),
     specialNeeds: nullIfEmpty(values.specialNeeds),
   };
@@ -223,7 +217,7 @@ export function formValuesToFields(values: z.output<typeof personFormSchema>): P
     tiktok: nullIfEmpty(values.tiktok),
   };
   const named = values.firstName.trim() !== '';
-  const fields: PersonPatch = {
+  return {
     firstName: values.firstName.trim(),
     isPlaceholder: values.isPlaceholder && !named,
     lastName: nullIfEmpty(values.lastName),
@@ -244,10 +238,8 @@ export function formValuesToFields(values: z.output<typeof personFormSchema>): P
     details: allNull(details),
     socials: allNull(socials),
   };
-  return fields;
 }
 
-/** Only the fields that actually changed, so an edit never overwrites anything it didn't touch. */
 export function changedFields(person: Person, next: PersonPatch): PersonPatch {
   const patch: PersonPatch = {};
   for (const [key, value] of Object.entries(next) as Array<[keyof PersonPatch, unknown]>) {

@@ -25,10 +25,6 @@ export const PRIMITIVES = [
   { relation: 'sibling', label: 'Add sibling' },
 ] as const;
 
-/**
- * Everything you can do with a person, always visible in the panel (SPEC §4.1: the four
- * primitives are never hidden or conditional). Viewers see only what doesn't change the tree.
- */
 export function PersonActions({ tree, person, name, isFocus, focusId, hasDescendants }: PersonActionsProps) {
   const editable = canEditTree(tree);
   const base = `/trees/${tree.id}/people/${person.id}`;
@@ -70,15 +66,16 @@ export function PersonActions({ tree, person, name, isFocus, focusId, hasDescend
               Relationships
             </Link>
             {!isFocus ? (
-              <Button
-                icon="target"
-                onClick={() => setFocusPerson(tree.id, person.id, name)}
-              >
+              <Button icon="target" onClick={() => setFocusPerson(tree.id, person.id, name)}>
                 Set as focus
               </Button>
             ) : null}
           </>
         ) : null}
+        <Link to={`/trees/${tree.id}?subtree=${person.id}`} className={buttonClasses('secondary')}>
+          <Icon name="tree" />
+          View sub-tree
+        </Link>
         <Link to={`/trees/${tree.id}/compare?a=${person.id}${compareWith ? `&b=${compareWith}` : ''}`} className={buttonClasses('secondary')}>
           <Icon name="compare" />
           Compare

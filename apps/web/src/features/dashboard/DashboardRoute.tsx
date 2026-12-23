@@ -1,4 +1,4 @@
-import type { TreeSummaryDto } from '@kinfolk/shared/schemas/tree';
+import type { TreeDesignation, TreeSummaryDto } from '@kinfolk/shared/schemas/tree';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
@@ -16,10 +16,15 @@ import { NewTreeDialog } from './NewTreeDialog';
 import { TreeCard } from './TreeCard';
 import { treesQuery } from './treesApi';
 
-/**
- * The dashboard (SPEC §5.2): every tree the user owns or can open, or a real empty state. Staff
- * keep one tree per client family, so the list is searchable and sortable (ADR 046).
- */
+type DesignationFilter = 'all' | TreeDesignation;
+
+const DESIGNATION_FILTERS: Array<{ key: DesignationFilter; label: string }> = [
+  { key: 'all', label: 'All' },
+  { key: 'client', label: 'Client' },
+  { key: 'prospect', label: 'Prospect' },
+  { key: 'referral', label: 'Referral' },
+];
+
 export function Component() {
   const user = useCurrentUser();
   const [creating, setCreating] = useState(false);
@@ -27,12 +32,17 @@ export function Component() {
   const trees = useQuery(treesQuery);
   const searchId = useId();
   const [query, setQuery] = useState('');
+  const [designation, setDesignation] = useState<DesignationFilter>('all');
   const [sort, setSort] = useState<TreeSort>('recent');
   const total = trees.data?.length ?? 0;
-  const visible = useMemo(() => findTrees(trees.data ?? [], { query, sort }), [trees.data, query, sort]);
+  const filteredByDesignation = useMemo(
+    () => (designation === 'all' ? (trees.data ?? []) : (trees.data ?? []).filter((tree) => tree.designation === designation)),
+    [trees.data, designation],
+  );
+  const visible = useMemo(() => findTrees(filteredByDesignation, { query, sort }), [filteredByDesignation, query, sort]);
   const owned = visible.filter((tree) => tree.role === 'owner');
   const shared = visible.filter((tree) => tree.role !== 'owner');
-  const searching = query.trim() !== '';
+  const searching = query.trim() !== '' || designation !== 'all';
 
   return (
     <main id="main" tabIndex={-1} className="mx-auto w-full max-w-screen-xl flex-1 px-4 py-8 outline-none sm:px-6">
@@ -101,6 +111,19 @@ export function Component() {
                   autoComplete="off"
                 />
               </div>
+              <div role="group" aria-label="Filter family trees by designation" className="inline-flex overflow-hidden rounded-control border border-line-strong">
+                {DESIGNATION_FILTERS.map((option) => (
+                  <button
+                    key={option.key}
+                    type="button"
+                    aria-pressed={designation === option.key}
+                    onClick={() => setDesignation(option.key)}
+                    className={cx('min-h-11 px-3 text-sm font-semibold', designation === option.key ? 'bg-accent text-on-accent' : 'bg-surface text-ink hover:bg-sunken')}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
               <div role="group" aria-label="Sort family trees by" className="inline-flex overflow-hidden rounded-control border border-line-strong">
                 {TREE_SORTS.map((option) => (
                   <button
@@ -115,14 +138,20 @@ export function Component() {
                 ))}
               </div>
               <p role="status" className="basis-full text-sm text-ink-muted">
-                {searching ? `${visible.length} of ${total} family ${total === 1 ? 'tree' : 'trees'} ${visible.length === 1 ? 'matches' : 'match'} “${query.trim()}”.` : ''}
+                {searching ? `${visible.length} of ${total} family ${total === 1 ? 'tree' : 'trees'} match your filters.` : ''}
               </p>
             </div>
             {searching && visible.length === 0 ? (
               <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-5">
                 <p className="text-base">No family tree matches that. Check the spelling, or try part of the family name.</p>
-                <Button variant="secondary" onClick={() => setQuery('')}>
-                  Clear search
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setQuery('');
+                    setDesignation('all');
+                  }}
+                >
+                  Clear filters
                 </Button>
               </div>
             ) : null}

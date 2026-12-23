@@ -41,7 +41,7 @@ model User {
 /// One row per refresh-token family. The refresh token rotates on every use; presenting a
 /// rotated-out token revokes the row.
 model Session {
-  id                String    @id @db.Uuid
+  id                String    @id @default(uuid()) @db.Uuid
   userId            String    @db.Uuid
   refreshTokenHash  String    @unique
   /// The hash that was rotated out most recently. Presenting it within the grace window
@@ -72,7 +72,7 @@ model OAuthAccount {
 }
 
 model PasswordReset {
-  id         String    @id @db.Uuid
+  id         String    @id @default(uuid()) @db.Uuid
   userId     String    @db.Uuid
   codeHash   String
   attempts   Int       @default(0)
@@ -110,6 +110,12 @@ enum TreeStatus {
   changes_requested
 }
 
+enum TreeDesignation {
+  client
+  prospect
+  referral
+}
+
 enum UnionType {
   marriage
   partnership
@@ -133,18 +139,19 @@ enum ParentChildKind {
 }
 
 model Tree {
-  id            String     @id @default(uuid()) @db.Uuid
+  id            String           @id @default(uuid()) @db.Uuid
   name          String
   description   String?
-  ownerId       String     @db.Uuid
+  designation   TreeDesignation?
+  ownerId       String           @db.Uuid
   thumbnailUrl  String?
   /// Validated by the graph layer; no FK so person deletes stay a pure graph operation.
-  focusPersonId String?    @db.Uuid
-  status        TreeStatus @default(draft)
+  focusPersonId String?          @db.Uuid
+  status        TreeStatus       @default(draft)
   /// Incremented by every committed ChangeSet; clients use it to notice remote edits.
-  version       Int        @default(0)
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  version       Int              @default(0)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 
   owner            User                   @relation("TreeOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   people           Person[]               @relation("TreePeople")
@@ -165,7 +172,7 @@ model Tree {
 
 model Person {
   /// Client-generated (ADR 004).
-  id               String     @id @db.Uuid
+  id               String     @id @default(uuid()) @db.Uuid
   treeId           String     @db.Uuid
   /// Empty only for placeholders.
   firstName        String
@@ -213,7 +220,7 @@ model Person {
 }
 
 model Union {
-  id               String      @id @db.Uuid
+  id               String      @id @default(uuid()) @db.Uuid
   treeId           String      @db.Uuid
   partnerAId       String      @db.Uuid
   /// Null for a single-parent union.
@@ -242,7 +249,7 @@ model Union {
 }
 
 model ParentChild {
-  id        String          @id @db.Uuid
+  id        String          @id @default(uuid()) @db.Uuid
   treeId    String          @db.Uuid
   childId   String          @db.Uuid
   unionId   String          @db.Uuid

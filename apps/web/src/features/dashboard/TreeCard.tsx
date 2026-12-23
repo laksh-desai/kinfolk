@@ -7,15 +7,16 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { relativeTime } from '../../lib/relativeTime';
 
 const ROLE_WORD = { owner: null, editor: 'Editor', viewer: 'Viewer', reviewer: 'Reviewer' } as const;
+const DESIGNATION_LABEL = { client: 'Client', prospect: 'Prospect', referral: 'Referral' } as const;
 
 interface TreeCardProps {
   tree: TreeSummaryDto;
   onDelete?: (tree: TreeSummaryDto) => void;
 }
 
-/** One tree on the dashboard: the whole card opens it; owners can also delete accidental trees directly. */
 export function TreeCard({ tree, onDelete }: TreeCardProps) {
   const role = ROLE_WORD[tree.role];
+  const designation = tree.designation ? DESIGNATION_LABEL[tree.designation] : null;
   const canDelete = tree.role === 'owner' && Boolean(onDelete);
 
   return (
@@ -50,6 +51,7 @@ export function TreeCard({ tree, onDelete }: TreeCardProps) {
       </div>
       {tree.description ? <p className="line-clamp-2 text-base text-ink-muted">{tree.description}</p> : null}
       <div className="mt-auto flex flex-wrap items-center gap-2 text-sm">
+        {designation ? <Pill>{designation}</Pill> : null}
         <StatusBadge status={tree.status} />
         {role ? (
           <Pill icon="users">

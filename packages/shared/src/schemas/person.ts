@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { partialDateSchema, type PartialDate } from './dates';
 
-export const GENDERS = ['male', 'female', 'other', 'unknown'] as const;
+export const GENDERS = ['male', 'female', 'other', 'pet', 'unknown'] as const;
 export const LIFE_STATUSES = ['living', 'deceased', 'unknown'] as const;
 export type Gender = (typeof GENDERS)[number];
 export type LifeStatus = (typeof LIFE_STATUSES)[number];
@@ -32,6 +32,7 @@ export type Address = z.output<typeof addressSchema>;
 export const detailsSchema = z.object({
   favoriteDestination: optionalText(300, 'Favorite destination'),
   specialNeeds: optionalText(2000, 'Special needs'),
+  foodAllergies: optionalText(1000, 'Food allergies'),
   hobbies: optionalText(1000, 'Hobbies'),
   favoriteFood: optionalText(300, 'Favorite food'),
   favoriteMusic: optionalText(300, 'Favorite music'),
@@ -68,14 +69,13 @@ const phoneField = z
   .or(z.literal('').transform(() => null))
   .transform((value) => value ?? null);
 
-/** Every editable person field. Only firstName (unless a placeholder), gender, and lifeStatus are required. */
 export const personFieldsShape = {
   firstName: z.string().trim().max(100, 'Use 100 characters or fewer for the first name.'),
   lastName: optionalText(100, 'Last name'),
   maidenName: optionalText(100, 'Maiden name'),
   nickname: optionalText(100, 'Nickname'),
   suffix: optionalText(20, 'Suffix'),
-  gender: z.enum(GENDERS, { errorMap: () => ({ message: 'Choose a gender, or “Unknown”.' }) }),
+  gender: z.enum(GENDERS, { errorMap: () => ({ message: 'Choose a gender, pet, or “Unknown”.' }) }),
   lifeStatus: z.enum(LIFE_STATUSES, { errorMap: () => ({ message: 'Choose living, deceased, or unknown.' }) }),
   birthDate: partialDateSchema.nullable().optional().transform((value) => value ?? null),
   deathDate: partialDateSchema.nullable().optional().transform((value) => value ?? null),
@@ -110,7 +110,6 @@ export interface PersonFields {
   phone: string | null;
   address: Address | null;
   photoUrl: string | null;
-  /** A PDF of this person's public records, stored under this tree. Server-managed. */
   publicRecordUrl: string | null;
   profession: string | null;
   notes: string | null;
@@ -125,7 +124,6 @@ export interface Person extends PersonFields {
   createdAt: string;
 }
 
-/** Rules that span fields. Returned as field → message so forms and the API report them the same way. */
 export function personConsistencyIssues(person: Pick<PersonFields, 'firstName' | 'isPlaceholder' | 'lifeStatus' | 'birthDate' | 'deathDate'>): Record<string, string> {
   const issues: Record<string, string> = {};
   if (!person.isPlaceholder && person.firstName.trim() === '') issues.firstName = 'Enter a first name.';
@@ -139,6 +137,7 @@ export function personConsistencyIssues(person: Pick<PersonFields, 'firstName' |
 }
 
 function compareYearMonthDay(a: PartialDate, b: PartialDate): number {
+  if (a.year == null || b.year == null) return 0;
   if (a.year !== b.year) return a.year - b.year;
   if (a.month == null || b.month == null) return 0;
   if (a.month !== b.month) return a.month - b.month;
@@ -160,7 +159,6 @@ export const personCreateSchema = z
     }
   });
 
-/** A patch: any subset of fields. The merged person is re-checked with personConsistencyIssues. */
 export const personPatchSchema = z
   .object(Object.fromEntries(Object.entries(personFieldsShape).map(([key, schema]) => [key, schema.optional()])) as {
     [K in keyof typeof personFieldsShape]: z.ZodOptional<(typeof personFieldsShape)[K]>;
@@ -168,7 +166,6 @@ export const personPatchSchema = z
   .strict();
 export type PersonPatch = Partial<PersonFields>;
 
-/** What a share-link visitor may see (SPEC §2, QUESTIONS Q8). Nothing else leaves the server. */
 export interface RedactedPerson {
   id: string;
   createdAt: string;

@@ -15,13 +15,9 @@ import { useTreeOutlet } from './treeOutlet';
 import { canEditTree } from './treePermissions';
 import { relationLabel } from './useTreeView';
 
-const GENDER_WORD = { male: 'Male', female: 'Female', other: 'Other', unknown: 'Not recorded' } as const;
+const GENDER_WORD = { male: 'Male', female: 'Female', other: 'Other', pet: 'Pet', unknown: 'Not recorded' } as const;
 const LIFE_WORD = { living: 'Living', deceased: 'Deceased', unknown: 'Not known' } as const;
 
-/**
- * The docked details panel for the selected person, addressable at /trees/:treeId/people/:personId
- * so a refresh or a pasted link restores it.
- */
 export function Component() {
   const { personId = '' } = useParams();
   const { view, tree } = useTreeOutlet();
@@ -39,7 +35,6 @@ export function Component() {
   const node = view.layout.nodes.find((candidate) => candidate.personId === person.id);
   const age = ageLabel(person, today);
   const facts: Array<[string, string]> = [
-    // The focus person is not their own relative: say what they are to the tree instead (ADR 047).
     ['Relationship', relation ?? (isFocus ? 'Focus of this tree' : '—')],
     ['Born', person.birthDate ? formatPartialDate(person.birthDate, 'long') : 'Not recorded'],
     ...(person.lifeStatus === 'deceased' ? ([['Died', person.deathDate ? formatPartialDate(person.deathDate, 'long') : 'Date not recorded']] as Array<[string, string]>) : []),
@@ -47,12 +42,12 @@ export function Component() {
     ['Gender', GENDER_WORD[person.gender]],
     ...(person.address?.formatted ? ([['Address', person.address.formatted]] as Array<[string, string]>) : []),
     ...(person.profession ? ([['Profession', person.profession]] as Array<[string, string]>) : []),
+    ...(person.details?.foodAllergies ? ([['Food allergies', person.details.foodAllergies]] as Array<[string, string]>) : []),
   ];
 
   return (
     <PanelShell
       title={name}
-      // The age, as the card and the printed chart show it; the dates are in the list below.
       subtitle={[cardLabel(person, today), relation].filter(Boolean).join(' · ')}
       leading={<Avatar name={name} src={person.photoUrl} size="md" />}
       closeTo={`/trees/${tree.id}`}
@@ -65,8 +60,6 @@ export function Component() {
         </p>
       ) : null}
       {canEditTree(tree) ? (
-        // Beside the name, where someone looks for it: the photo that the card and the printed
-        // chart will carry (ADR 047). The edit screen has the same control.
         <div className="px-5 pt-4">
           <PersonPhotoField treeId={tree.id} person={person} name={name} compact />
         </div>

@@ -5,11 +5,11 @@ import type { ParentChild, ParentChildPatch } from '@kinfolk/shared/schemas/pare
 import type { Address, Person, PersonDetails, PersonPatch, PersonSocials, RedactedPerson } from '@kinfolk/shared/schemas/person';
 import type { Union, UnionPatch } from '@kinfolk/shared/schemas/union';
 
-/** What a caller may see of a person. See QUESTIONS Q8/Q9. */
 export type Visibility = 'full' | 'redacted';
 
 function dateFrom(year: number | null, month: number | null, day: number | null, approximate: boolean): PartialDate | null {
-  return year === null ? null : { year, month, day: month === null ? null : day, approximate };
+  if (year === null && month === null) return null;
+  return { year, month, day: month === null ? null : day, approximate };
 }
 
 function dateColumns(prefix: 'birth' | 'death' | 'start' | 'end', date: PartialDate | null | undefined) {
@@ -141,7 +141,6 @@ export function parentChildUpdateData(patch: ParentChildPatch): Prisma.ParentChi
   return { ...patch };
 }
 
-/** The share-link view: an allow-list, so a new Person column can never leak by default. */
 export function redactPerson(person: Person): RedactedPerson {
   return {
     id: person.id,

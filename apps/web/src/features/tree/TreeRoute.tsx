@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { needsDetailCount } from '@kinfolk/shared/graph/needsDetail';
+import type { TreeGraph } from '@kinfolk/shared/schemas/graph';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLoaderData, useMatch, useNavigate, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom';
 import { buttonClasses } from '../../components/Button';
@@ -37,12 +38,39 @@ export async function loader({ params }: LoaderFunctionArgs) {
 
 const ROLE_LABEL = { owner: null, editor: 'You can edit', viewer: 'View only', reviewer: 'Reviewing' } as const;
 
-// What most visits never show stays out of the tree page's first load (SPEC §9 budget): the
-// delete dialog is only mounted while open, the breadcrumb only when a linked tree led here,
-// and the review banner only once a tree has left draft.
 const DeletePersonDialog = lazy(() => import('./people/DeletePersonDialog').then((module) => ({ default: module.DeletePersonDialog })));
 const LinkedTreeBreadcrumb = lazy(() => import('../collaboration/LinkedTreeBreadcrumb').then((module) => ({ default: module.LinkedTreeBreadcrumb })));
 const ReviewBanner = lazy(() => import('../review/ReviewBanner').then((module) => ({ default: module.ReviewBanner })));
+
+function buildSubtreeGraph(graph: TreeGraph, rootId: string): TreeGraph {
+  const includedPeople = new Set<string>([rootId]);
+  const includedUnions = new Set<string>();
+  const queue: string[] = [rootId];
+
+  while (queue.length > 0) {
+    const currentId = queue.shift() as string;
+    for (const union of graph.unions) {
+      if (union.partnerAId === currentId || union.partnerBId === currentId) {
+        includedUnions.add(union.id);
+        const partnerId = union.partnerAId === currentId ? union.partnerBId : union.partnerAId;
+        if (partnerId) includedPeople.add(partnerId);
+      }
+    }
+    for (const edge of graph.parentChildren) {
+      if (includedUnions.has(edge.unionId) && !includedPeople.has(edge.childId)) {
+        includedPeople.add(edge.childId);
+        queue.push(edge.childId);
+      }
+    }
+  }
+
+  return {
+    people: graph.people.filter((person) => includedPeople.has(person.id)),
+    unions: graph.unions.filter((union) => includedUnions.has(union.id)),
+    parentChildren: graph.parentChildren.filter((edge) => includedUnions.has(edge.unionId) && includedPeople.has(edge.childId)),
+    focusPersonId: rootId,
+  };
+}
 
 export function Component() {
   const initial = useLoaderData() as TreeGraphResponse;
@@ -51,11 +79,18 @@ export function Component() {
   const collapsed = useCollapsed(treeId);
   const toggleCollapsed = useCanvasStore((state) => state.toggleCollapsed);
   const setHelpOpen = useCanvasStore((state) => state.setHelpOpen);
-  const view = useTreeView(data.graph, collapsed);
   const navigate = useNavigate();
   const personMatch = useMatch('/trees/:treeId/people/:personId/*');
   const compareMatch = useMatch('/trees/:treeId/compare');
   const [searchParams] = useSearchParams();
+  const subtreeId = searchParams.get('subtree');
+  const activeGraph = useMemo(() => {
+    if (!subtreeId || !data.graph.people.some((person) => person.id === subtreeId)) return data.graph;
+    return buildSubtreeGraph(data.graph, subtreeId);
+  }, [data.graph, subtreeId]);
+  const isSubtree = activeGraph !== data.graph;
+
+  const view = useTreeView(activeGraph, collapsed);
   const selectedId = personMatch?.params.personId ?? null;
   const { tree } = data;
   const editable = canEditTree(tree);
@@ -64,7 +99,7 @@ export function Component() {
   const closeDelete = usePersonDialogs((state) => state.close);
   const [renaming, setRenaming] = useState(false);
   const [deletingTree, setDeletingTree] = useState(false);
-  // The view named in the URL wins and is remembered; otherwise the remembered choice applies.
+
   const viewParam = searchParams.get('view');
   const requestedView: TreeViewPreference | null = viewParam === 'list' || viewParam === 'canvas' ? viewParam : null;
   const [savedView, setSavedView] = useState(getTreeViewPreference);
@@ -72,24 +107,23 @@ export function Component() {
   useEffect(() => {
     if (!requestedView) return;
     setTreeViewPreference(requestedView);
-    // Later screens (a person's panel, say) drop the query string; keep the chosen view for them.
     setSavedView(requestedView);
   }, [requestedView]);
 
   const onSelect = useCallback(
     (personId: string | null, options?: { openPanel?: boolean }) => {
+      const suffix = subtreeId ? `?subtree=${subtreeId}` : '';
       if (!personId) {
-        navigate(`/trees/${treeId}`, { replace: true });
+        navigate(`/trees/${treeId}${suffix}`, { replace: true });
         return;
       }
-      navigate(`/trees/${treeId}/people/${personId}`, { replace: true, state: options?.openPanel ? { focusPanel: true } : undefined });
+      navigate(`/trees/${treeId}/people/${personId}${suffix}`, { replace: true, state: options?.openPanel ? { focusPanel: true } : undefined });
     },
-    [navigate, treeId],
+    [navigate, treeId, subtreeId],
   );
 
   const fromTreeId = searchParams.get('from');
-
-  const personHref = useCallback((personId: string) => `/trees/${treeId}/people/${personId}`, [treeId]);
+  const personHref = useCallback((personId: string) => `/trees/${treeId}/people/${personId}${subtreeId ? `?subtree=${subtreeId}` : ''}`, [treeId, subtreeId]);
 
   const compareA = compareMatch ? searchParams.get('a') : null;
   const compareB = compareMatch ? searchParams.get('b') : null;
@@ -116,13 +150,10 @@ export function Component() {
         items.push({ label: 'Edit details', icon: 'pencil', movesFocus: true, onSelect: () => navigate(`${base}/edit`) });
         items.push({ label: 'Relationships', icon: 'link', movesFocus: true, onSelect: () => navigate(`${base}/relationships`) });
         if (focusId !== personId) {
-          items.push({
-            label: 'Set as focus',
-            icon: 'target',
-            onSelect: () => setFocusPerson(treeId, personId, name),
-          });
+          items.push({ label: 'Set as focus', icon: 'target', onSelect: () => setFocusPerson(treeId, personId, name) });
         }
       }
+      items.push({ label: 'View sub-tree', icon: 'tree', onSelect: () => navigate(`/trees/${treeId}?subtree=${personId}`) });
       items.push({ separator: true, key: 'view' });
       items.push({
         label: 'Compare…',
@@ -143,12 +174,11 @@ export function Component() {
   );
 
   const roleLabel = ROLE_LABEL[tree.role];
-  const needsDetail = needsDetailCount(data.graph.people);
-  const count = data.graph.people.length;
+  const needsDetail = needsDetailCount(activeGraph.people);
+  const count = activeGraph.people.length;
+  const subtreeName = subtreeId ? (view.names.get(subtreeId) ?? 'this person') : '';
 
   return (
-    // Exactly the viewport below the shell's 4rem header, so the canvas gets whatever the tree
-    // header, the breadcrumb, and the review banner leave — however many rows they wrap to.
     <main id="main" tabIndex={-1} className="flex h-[calc(100dvh-4rem)] min-h-0 flex-col outline-none">
       <TreePageHeader
         title={<TreeTitle tree={tree} editing={renaming} onEditingChange={setRenaming} />}
@@ -187,7 +217,6 @@ export function Component() {
         ) : null}
         {count > 0 ? <ExportMenu input={{ graph: view.graph, layout: view.layout, treeName: tree.name, relationOf: (personId) => relationLabel(view, personId) ?? null }} /> : null}
         {count > 0 || editable ? (
-          // The occasional jobs, out of the way of the everyday ones.
           <Menu
             trigger={
               <button type="button" className={buttonClasses('secondary', 'px-3')}>
@@ -221,6 +250,16 @@ export function Component() {
           </Menu>
         ) : null}
       </TreePageHeader>
+      {isSubtree ? (
+        <div className="flex items-center justify-between gap-3 border-b border-line bg-sunken px-4 py-2 text-sm">
+          <p className="font-medium text-ink">
+            Viewing <span className="font-semibold">{subtreeName}</span>’s sub-tree (spouse(s) and descendants only).
+          </p>
+          <Link to={`/trees/${treeId}`} className={buttonClasses('secondary', 'px-3 py-1.5 text-sm')}>
+            Back to full tree
+          </Link>
+        </div>
+      ) : null}
       {fromTreeId ? (
         <Suspense fallback={null}>
           <LinkedTreeBreadcrumb fromTreeId={fromTreeId} personId={searchParams.get('person')} />
