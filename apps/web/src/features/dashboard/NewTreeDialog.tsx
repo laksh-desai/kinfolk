@@ -12,10 +12,10 @@ import { toast } from '../../lib/toast';
 import { useForm } from '../../lib/useForm';
 import { treesApi, treesQuery } from './treesApi';
 
-const INITIAL: { name: string; description: string; designation: '' | TreeDesignation } = {
+const INITIAL: { name: string; description: string; designation: TreeDesignation | null } = {
   name: '',
   description: '',
-  designation: '',
+  designation: null,
 };
 
 const DESIGNATION_OPTIONS = [
@@ -33,7 +33,11 @@ export function NewTreeDialog({ open, onOpenChange }: { open: boolean; onOpenCha
     labels: { name: 'Tree name', description: 'Description', designation: 'Designation' },
     idPrefix: 'new-tree',
     onSubmit: async (values) => {
-      const designation = TREE_DESIGNATIONS.includes(values.designation as TreeDesignation) ? (values.designation as TreeDesignation) : null;
+      const rawDesignation = values.designation as string | null | undefined;
+      const designation =
+        rawDesignation && TREE_DESIGNATIONS.includes(rawDesignation as TreeDesignation)
+          ? (rawDesignation as TreeDesignation)
+          : null;
       const { tree } = await treesApi.create({
         name: values.name,
         description: values.description ?? undefined,
@@ -72,7 +76,13 @@ export function NewTreeDialog({ open, onOpenChange }: { open: boolean; onOpenCha
         <FormAlert message={form.formError} alertRef={form.formErrorRef} />
         <TextField field={form.field('name')} label="Tree name" required autoComplete="off" />
         <SelectField field={form.field('designation')} label="Designation" options={DESIGNATION_OPTIONS} />
-        <TextAreaField field={form.field('description')} label="Description" optionalMark hint="A note for you and the colleagues you share it with. The search on your dashboard looks here too." rows={3} />
+        <TextAreaField
+          field={form.field('description')}
+          label="Description"
+          optionalMark
+          hint="A note for you and the colleagues you share it with. The search on your dashboard looks here too."
+          rows={3}
+        />
       </form>
     </Dialog>
   );

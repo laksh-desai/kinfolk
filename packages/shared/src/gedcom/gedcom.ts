@@ -4,17 +4,11 @@ import type { ParentChild, ParentChildKind } from '../schemas/parentChild';
 import type { Gender, LifeStatus, Person } from '../schemas/person';
 import type { Union, UnionStatus, UnionType } from '../schemas/union';
 
-/**
- * GEDCOM 5.5.1 in and out (SPEC §5.3). Only the lineage-linked records this product models are
- * written; anything else in a file being read is reported rather than silently dropped.
- */
-
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
-const SEX: Record<Gender, string> = { male: 'M', female: 'F', other: 'X', unknown: 'U' };
+const SEX: Record<Gender, string> = { male: 'M', female: 'F', other: 'X', pet: 'X', unknown: 'U' };
 const GENDER: Record<string, Gender> = { M: 'male', F: 'female', X: 'other', U: 'unknown' };
 
-/** PEDI carries birth, adopted, and foster; the rest is ours, in a custom tag other tools ignore. */
 const PEDI: Record<ParentChildKind, string | null> = { biological: null, adopted: 'adopted', foster: 'foster', step: null, guardian: null };
 
 export interface GedcomLine {
@@ -37,11 +31,14 @@ export function parseLines(text: string): GedcomLine[] {
 }
 
 export function formatGedcomDate(date: PartialDate): string {
-  const parts = [date.day ? String(date.day) : null, date.month ? MONTHS[date.month - 1] : null, String(date.year)].filter(Boolean);
+  const parts = [
+    date.day ? String(date.day) : null,
+    date.month ? MONTHS[date.month - 1] : null,
+    date.year != null ? String(date.year) : null,
+  ].filter(Boolean);
   return `${date.approximate ? 'ABT ' : ''}${parts.join(' ')}`;
 }
 
-/** Reads the date forms this product can represent; ranges and other calendars are refused. */
 export function parseGedcomDate(value: string): PartialDate | null {
   const text = value.trim().toUpperCase();
   if (!text || /^(BET|FROM|TO)\b/.test(text)) return null;
@@ -79,7 +76,6 @@ export interface GedcomWriteOptions {
   now?: Date;
 }
 
-/** The whole tree as a GEDCOM file. Contact details are never written. */
 export function writeGedcom(graph: TreeGraph, options: GedcomWriteOptions): string {
   const now = options.now ?? new Date();
   const personRef = new Map(graph.people.map((person, index) => [person.id, `I${index + 1}`]));
@@ -110,7 +106,6 @@ export function writeGedcom(graph: TreeGraph, options: GedcomWriteOptions): stri
       out.push('1 DEAT');
       if (person.deathDate) out.push(`2 DATE ${formatGedcomDate(person.deathDate)}`);
     } else if (person.lifeStatus === 'living') {
-      // GEDCOM has no "alive" record, only the absence of a death; keep ours in a custom tag.
       out.push('1 _LIFE living');
     }
     if (person.profession) out.push(`1 OCCU ${person.profession}`);
@@ -132,7 +127,6 @@ export function writeGedcom(graph: TreeGraph, options: GedcomWriteOptions): stri
     out.push(`0 @${unionRef.get(union.id)}@ FAM`);
     const partnerA = graph.people.find((person) => person.id === union.partnerAId);
     const partnerB = union.partnerBId ? graph.people.find((person) => person.id === union.partnerBId) : undefined;
-    // GEDCOM insists on HUSB/WIFE; with no recorded gender the first partner takes HUSB.
     const [husband, wife] = partnerA && partnerB && partnerA.gender === 'female' && partnerB.gender !== 'female' ? [partnerB, partnerA] : [partnerA, partnerB];
     if (husband) out.push(`1 HUSB @${personRef.get(husband.id)}@`);
     if (wife) out.push(`1 WIFE @${personRef.get(wife.id)}@`);
@@ -157,7 +151,6 @@ export function writeGedcom(graph: TreeGraph, options: GedcomWriteOptions): stri
 
 export interface GedcomImport {
   graph: TreeGraph;
-  /** Things the file said that this product can't hold, in plain words. */
   problems: string[];
   counts: { people: number; families: number; parentChildren: number };
 }
@@ -182,7 +175,6 @@ function groupRecords(lines: GedcomLine[]): ParsedRecord[] {
   return records;
 }
 
-/** Sub-lines of a level-1 block, e.g. the DATE under BIRT. */
 function blockOf(record: ParsedRecord, tag: string): GedcomLine[] {
   const start = record.lines.findIndex((line) => line.level === 1 && line.tag === tag);
   if (start < 0) return [];
@@ -197,10 +189,6 @@ function blockOf(record: ParsedRecord, tag: string): GedcomLine[] {
 
 const value = (lines: GedcomLine[], tag: string) => lines.find((line) => line.tag === tag)?.value ?? null;
 
-/**
- * Reads a GEDCOM file into a graph, giving every record a fresh id. Unsupported records and
- * unreadable dates are listed so the import screen can show them before anything is written.
- */
 export function parseGedcom(text: string, context: { newId: () => string; now?: string }): GedcomImport {
   const records = groupRecords(parseLines(text));
   const problems: string[] = [];

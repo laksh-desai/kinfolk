@@ -11,12 +11,10 @@ interface PersonCardProps {
   name: string;
   relation: string | null;
   isFocus: boolean;
-  /** In the household the tree is for: the focus person and their current partner (ADR 035). */
   isClient: boolean;
   isSelected: boolean;
   isTabStop: boolean;
   dimmed: boolean;
-  /** Today, passed in so every card agrees and tests are deterministic. */
   today: CalendarDay;
   onSelect: (personId: string) => void;
   onToggleCollapsed: (personId: string) => void;
@@ -37,6 +35,7 @@ const TINT: Record<Person['gender'], string> = {
   male: '#89CFF0',
   female: '#FFB8DA',
   other: '#d6dde8',
+  pet: '#A3C1AD',
   unknown: '#d6dde8',
 };
 
@@ -44,6 +43,7 @@ const DECEASED_TINT: Record<Person['gender'], string> = {
   male: '#c8dce8',
   female: '#eedae4',
   other: '#d5dae2',
+  pet: '#c7d6cc',
   unknown: '#d5dae2',
 };
 
@@ -51,13 +51,10 @@ const GENDER_LABEL: Record<Person['gender'], string | null> = {
   male: 'male',
   female: 'female',
   other: 'other gender',
+  pet: 'pet',
   unknown: null,
 };
 
-/**
- * Only show relationship labels visually on cards for generations UNDER the focus person / couple,
- * matching the exported print sheet. Full relationship stays in `aria-label` for accessibility.
- */
 const DESCENDANT_RELATION_PATTERN =
   /^(?:(?:former|adopted|adoptive|foster|step|great)[\s-]+)*(?:son|daughter|child|grandson|granddaughter|grandchild|son-in-law|daughter-in-law|child-in-law|grandson-in-law|granddaughter-in-law)$/i;
 
@@ -80,7 +77,6 @@ function statusOrAgeLine(person: Person, today: CalendarDay): string | null {
   return age.exact ? `Age ${age.years}` : `Age ~${age.years}`;
 }
 
-/** Balanced head-and-shoulders user silhouette matching the exported SVG card portrait strip. */
 function PortraitSilhouette({ width, height, fill }: { width: number; height: number; fill: string }) {
   const cx = width / 2;
   const cy = height / 2;
@@ -102,24 +98,32 @@ function PortraitSilhouette({ width, height, fill }: { width: number; height: nu
   ].join(' ');
 
   return (
-    <svg
-      aria-hidden="true"
-      focusable="false"
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
-      className="block h-full w-full"
-    >
+    <svg aria-hidden="true" focusable="false" width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block h-full w-full">
       <circle cx={cx} cy={headCy} r={headR} fill={fill} />
       <path d={d} fill={fill} />
     </svg>
   );
 }
 
-/**
- * One person on the canvas, styled identically to the exported print sheet (white info panel
- * on the left, Baby Blue / Pastel Pink portrait panel on the right, 1-line name, MM/DD/YYYY dates).
- */
+function PawSilhouette({ width, height, fill }: { width: number; height: number; fill: string }) {
+  const cx = width / 2;
+  const cy = height / 2;
+  const unit = Math.min(width, height * 0.78);
+  const padRx = unit * 0.24;
+  const padRy = unit * 0.17;
+  const padCy = cy + unit * 0.11;
+
+  return (
+    <svg aria-hidden="true" focusable="false" width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block h-full w-full">
+      <ellipse cx={cx} cy={padCy} rx={padRx} ry={padRy} fill={fill} />
+      <circle cx={cx - unit * 0.22} cy={cy - unit * 0.12} r={unit * 0.095} fill={fill} />
+      <circle cx={cx - unit * 0.075} cy={cy - unit * 0.24} r={unit * 0.1} fill={fill} />
+      <circle cx={cx + unit * 0.075} cy={cy - unit * 0.24} r={unit * 0.1} fill={fill} />
+      <circle cx={cx + unit * 0.22} cy={cy - unit * 0.12} r={unit * 0.095} fill={fill} />
+    </svg>
+  );
+}
+
 export const PersonCard = memo(function PersonCard({
   node,
   person,
@@ -183,12 +187,8 @@ export const PersonCard = memo(function PersonCard({
           dimmed && 'opacity-40',
         )}
       >
-        {/* Left info panel */}
         <span className="flex min-w-0 flex-1 flex-col items-center justify-center px-2 py-1.5">
-          <span
-            style={{ color: primaryInk, fontSize: '15.5px', lineHeight: '19px' }}
-            className={cx('w-full whitespace-nowrap font-bold', person.isPlaceholder && 'italic')}
-          >
+          <span style={{ color: primaryInk, fontSize: '15.5px', lineHeight: '19px' }} className={cx('w-full whitespace-nowrap font-bold', person.isPlaceholder && 'italic')}>
             {name}
           </span>
           <span id={detailsId} className="flex w-full flex-col items-center">
@@ -213,7 +213,6 @@ export const PersonCard = memo(function PersonCard({
           </span>
         </span>
 
-        {/* Right gender-colored portrait / silhouette strip */}
         <span
           aria-hidden="true"
           style={{
@@ -225,11 +224,9 @@ export const PersonCard = memo(function PersonCard({
           className="relative flex h-full shrink-0 items-center justify-center overflow-hidden"
         >
           {person.photoUrl ? (
-            <img
-              src={person.photoUrl}
-              alt=""
-              className={cx('h-full w-full object-cover', deceased && 'grayscale opacity-75')}
-            />
+            <img src={person.photoUrl} alt="" className={cx('h-full w-full object-cover', deceased && 'grayscale opacity-75')} />
+          ) : person.gender === 'pet' ? (
+            <PawSilhouette width={portraitW} height={cardH} fill={silhouetteFill} />
           ) : (
             <PortraitSilhouette width={portraitW} height={cardH} fill={silhouetteFill} />
           )}

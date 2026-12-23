@@ -1,140 +1,120 @@
-import { daysInMonth } from '../schemas/dates';
 import type { CalendarDay } from '../dates/partialDate';
 import type { PartialDate } from '../schemas/dates';
-import type { Gender, LifeStatus } from '../schemas/person';
-import type { UnionStatus, UnionType } from '../schemas/union';
-
-export type KeyEventType = 'birthday' | 'anniversary';
+import type { GraphShape } from '../schemas/graph';
+import type { Person } from '../schemas/person';
 
 export interface KeyEvent {
-  /** Stable across reloads: the source row and the kind of event. */
   id: string;
-  type: KeyEventType;
   treeId: string;
   treeName: string;
-  /** One person for a birthday, the partners for an anniversary. */
-  people: Array<{ id: string; name: string }>;
-  title: string;
-  month: number;
-  day: number;
-  /** The next time it comes round, from `today`. */
-  on: CalendarDay;
+  personId: string;
+  personName: string;
+  kind: 'birthday' | 'anniversary';
+  date: PartialDate;
+  years: number | null;
   daysUntil: number;
-  /** The birthday they turn, or years together, on that date. Null when the first year is unknown. */
-  milestone: number | null;
-}
-
-export interface EventPerson {
-  id: string;
-  firstName: string;
-  lastName: string | null;
-  gender: Gender;
-  lifeStatus: LifeStatus;
-  birthDate: PartialDate | null;
-  isPlaceholder: boolean;
-}
-
-export interface EventUnion {
-  id: string;
-  partnerAId: string;
-  partnerBId: string | null;
-  type: UnionType;
-  status: UnionStatus;
-  startDate: PartialDate | null;
 }
 
 export interface EventTree {
   treeId: string;
   treeName: string;
-  people: EventPerson[];
-  unions: EventUnion[];
+  people: Person[];
+  unions: GraphShape['unions'];
 }
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-const toUtc = (day: CalendarDay) => Date.UTC(day.year, day.month - 1, day.day);
-
-/**
- * The next time a month and day comes round, on or after `today`. A 29 February date shows on
- * 28 February in a year without a 29th, so the event never silently disappears for three years.
- */
-export function nextOccurrence(month: number, day: number, today: CalendarDay): CalendarDay {
-  for (const year of [today.year, today.year + 1]) {
-    const clamped = Math.min(day, daysInMonth(year, month));
-    const candidate = { year, month, day: clamped };
-    if (toUtc(candidate) >= toUtc(today)) return candidate;
-  }
-  return { year: today.year + 1, month, day: Math.min(day, daysInMonth(today.year + 1, month)) };
-}
-
-export function daysBetween(from: CalendarDay, to: CalendarDay): number {
-  return Math.round((toUtc(to) - toUtc(from)) / MS_PER_DAY);
-}
-
-const fullName = (person: EventPerson) => [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || 'Unnamed person';
-const possessive = (name: string) => (name.endsWith('s') ? `${name}’` : `${name}’s`);
-
-/**
- * Birthdays and anniversaries that can actually be dated (SPEC §5.8, QUESTIONS Q28): living
- * people with a known day and month, and current partnerships with a known start day and month.
- * A year-only date can't make an event, which is why the screen says so.
- */
-export function keyEventsForTree(tree: EventTree, today: CalendarDay): KeyEvent[] {
-  const events: KeyEvent[] = [];
-  const byId = new Map(tree.people.map((person) => [person.id, person]));
-
-  for (const person of tree.people) {
+export function undatablePeople(tree: EventTree): Person[] {
+  return tree.people.filter((person) => {
     const birth = person.birthDate;
-    if (person.isPlaceholder || person.lifeStatus === 'deceased' || !birth?.month || !birth.day) continue;
-    const on = nextOccurrence(birth.month, birth.day, today);
-    events.push({
-      id: `birthday:${person.id}`,
-      type: 'birthday',
-      treeId: tree.treeId,
-      treeName: tree.treeName,
-      people: [{ id: person.id, name: fullName(person) }],
-      title: `${possessive(fullName(person))} birthday`,
-      month: birth.month,
-      day: birth.day,
-      on,
-      daysUntil: daysBetween(today, on),
-      milestone: birth.approximate ? null : on.year - birth.year,
-    });
-  }
-
-  for (const union of tree.unions) {
-    const start = union.startDate;
-    if (union.status !== 'current' || !union.partnerBId || !start?.month || !start.day) continue;
-    const partners = [byId.get(union.partnerAId), byId.get(union.partnerBId)].filter((person): person is EventPerson => Boolean(person));
-    if (partners.length !== 2 || partners.some((person) => person.lifeStatus === 'deceased' || person.isPlaceholder)) continue;
-    const on = nextOccurrence(start.month, start.day, today);
-    const names = partners.map((person) => person.firstName || fullName(person));
-    events.push({
-      id: `anniversary:${union.id}`,
-      type: 'anniversary',
-      treeId: tree.treeId,
-      treeName: tree.treeName,
-      people: partners.map((person) => ({ id: person.id, name: fullName(person) })),
-      title: `${names.join(' and ')}: ${union.type === 'marriage' ? 'wedding anniversary' : 'anniversary'}`,
-      month: start.month,
-      day: start.day,
-      on,
-      daysUntil: daysBetween(today, on),
-      milestone: start.approximate ? null : on.year - start.year,
-    });
-  }
-
-  return events;
+    if (!birth) return false;
+    return birth.month === null || birth.day === null;
+  });
 }
 
-/** Every event across the trees a person can see, soonest first. */
-export function keyEvents(trees: EventTree[], today: CalendarDay): KeyEvent[] {
-  return trees
-    .flatMap((tree) => keyEventsForTree(tree, today))
-    .sort((a, b) => a.daysUntil - b.daysUntil || a.title.localeCompare(b.title));
+function dayOfYearUtc(year: number, month: number, day: number): number {
+  const start = Date.UTC(year, 0, 1);
+  const target = Date.UTC(year, month - 1, day);
+  return Math.round((target - start) / 86_400_000);
 }
 
-/** People with a birth year but no day and month: they can't make an event yet (SPEC §5.8). */
-export function undatablePeople(tree: EventTree): EventPerson[] {
-  return tree.people.filter((person) => !person.isPlaceholder && person.lifeStatus !== 'deceased' && person.birthDate !== null && (!person.birthDate.month || !person.birthDate.day));
+function daysUntilNextOccurrence(today: CalendarDay, month: number, day: number): { daysUntil: number; occurrenceYear: number } {
+  const todayUtc = Date.UTC(today.year, today.month - 1, today.day);
+  const clampedDay = Math.min(day, new Date(Date.UTC(today.year, month, 0)).getUTCDate());
+  let candidateUtc = Date.UTC(today.year, month - 1, clampedDay);
+  let occurrenceYear = today.year;
+
+  if (candidateUtc < todayUtc) {
+    occurrenceYear += 1;
+    const nextClampedDay = Math.min(day, new Date(Date.UTC(occurrenceYear, month, 0)).getUTCDate());
+    candidateUtc = Date.UTC(occurrenceYear, month - 1, nextClampedDay);
+  }
+
+  return {
+    daysUntil: Math.round((candidateUtc - todayUtc) / 86_400_000),
+    occurrenceYear,
+  };
+}
+
+export function keyEvents(trees: ReadonlyArray<EventTree>, today: CalendarDay, windowDays = 60): KeyEvent[] {
+  const events: KeyEvent[] = [];
+
+  for (const tree of trees) {
+    const peopleById = new Map(tree.people.map((person) => [person.id, person]));
+
+    for (const person of tree.people) {
+      if (person.lifeStatus === 'deceased') continue;
+      const birth = person.birthDate;
+      if (!birth || birth.month === null || birth.day === null) continue;
+
+      const { daysUntil, occurrenceYear } = daysUntilNextOccurrence(today, birth.month, birth.day);
+      if (daysUntil > windowDays) continue;
+
+      const years = birth.year === null ? null : Math.max(0, occurrenceYear - birth.year);
+      const personName = [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || 'Unnamed person';
+
+      events.push({
+        id: `birthday:${tree.treeId}:${person.id}:${occurrenceYear}`,
+        treeId: tree.treeId,
+        treeName: tree.treeName,
+        personId: person.id,
+        personName,
+        kind: 'birthday',
+        date: birth,
+        years,
+        daysUntil,
+      });
+    }
+
+    for (const union of tree.unions) {
+      if (union.status !== 'current') continue;
+      const start = union.startDate;
+      if (!start || start.month === null || start.day === null) continue;
+
+      const partnerA = peopleById.get(union.partnerAId);
+      const partnerB = union.partnerBId ? peopleById.get(union.partnerBId) : undefined;
+      if (!partnerA || partnerA.lifeStatus === 'deceased') continue;
+      if (partnerB && partnerB.lifeStatus === 'deceased') continue;
+
+      const { daysUntil, occurrenceYear } = daysUntilNextOccurrence(today, start.month, start.day);
+      if (daysUntil > windowDays) continue;
+
+      const years = start.year === null ? null : Math.max(0, occurrenceYear - start.year);
+      const names = [partnerA, partnerB]
+        .filter((p): p is Person => Boolean(p))
+        .map((p) => [p.firstName, p.lastName].filter(Boolean).join(' ').trim() || 'Unnamed person');
+
+      events.push({
+        id: `anniversary:${tree.treeId}:${union.id}:${occurrenceYear}`,
+        treeId: tree.treeId,
+        treeName: tree.treeName,
+        personId: partnerA.id,
+        personName: names.join(' & '),
+        kind: 'anniversary',
+        date: start,
+        years,
+        daysUntil,
+      });
+    }
+  }
+
+  return events.sort((a, b) => a.daysUntil - b.daysUntil || dayOfYearUtc(2000, a.date.month ?? 1, a.date.day ?? 1) - dayOfYearUtc(2000, b.date.month ?? 1, b.date.day ?? 1));
 }

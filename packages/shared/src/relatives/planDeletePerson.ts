@@ -1,140 +1,37 @@
-import { displayName } from '../graph/displayName';
-import { indexGraph, type GraphIndex } from '../graph/graphIndex';
-import type { ChangeOp } from '../schemas/changeSet';
-import type { TreeGraph } from '../schemas/graph';
-import type { PersonPatch } from '../schemas/person';
-import { PlanError } from './planState';
+import type { Gender } from '../schemas/person';
 
-export type DeleteMode = 'remove' | 'placeholder' | 'with-descendants';
-
-export interface DeletionImpact {
-  name: string;
-  /** Every relationship that changes, in plain words: "Wife of Vikram Sharma". */
-  relationships: string[];
-  descendants: Array<{ id: string; name: string }>;
-  /** Children who would be left with no parent in the tree if this person were simply removed. */
-  wouldOrphan: Array<{ id: string; name: string }>;
-  isFocus: boolean;
-  /** Modes the dialog should offer. */
-  modes: DeleteMode[];
-}
-
-const RELATION_WORD = {
-  child: { male: 'Son', female: 'Daughter', other: 'Child', unknown: 'Child' },
-  parent: { male: 'Father', female: 'Mother', other: 'Parent', unknown: 'Parent' },
-  partner: { male: 'Husband', female: 'Wife', other: 'Partner', unknown: 'Partner' },
-} as const;
-
-function descendantsOf(index: GraphIndex, personId: string): string[] {
-  const seen = new Set<string>();
-  const queue = [personId];
-  while (queue.length > 0) {
-    const current = queue.shift() as string;
-    for (const { childId } of index.childrenOf(current)) {
-      if (childId !== personId && !seen.has(childId)) {
-        seen.add(childId);
-        queue.push(childId);
-      }
-    }
-  }
-  return [...seen];
-}
-
-/** What deleting a person would change, named relationship by relationship (SPEC §3). */
-export function deletionImpact(graph: TreeGraph, personId: string): DeletionImpact {
-  const index = indexGraph(graph);
-  const person = index.person(personId);
-  if (!person) throw new PlanError('That person is no longer in this tree.', 'not_found');
-  const name = (id: string) => displayName(index, id);
-  const relationships: string[] = [];
-
-  for (const { partnerId, union } of index.partnersOf(personId)) {
-    if (partnerId) relationships.push(`${RELATION_WORD.partner[person.gender]} of ${name(partnerId)}${union.status === 'current' ? '' : ` (${union.status})`}`);
-  }
-  for (const link of index.parentsOf(personId)) {
-    relationships.push(`${RELATION_WORD.child[person.gender]} of ${name(link.parentId)}${link.edge.kind === 'biological' ? '' : ` (${link.edge.kind})`}`);
-  }
-  const wouldOrphan: Array<{ id: string; name: string }> = [];
-  for (const { childId, union, edge } of index.childrenOf(personId)) {
-    const otherParent = union.partnerAId === personId ? union.partnerBId : union.partnerAId;
-    relationships.push(`${RELATION_WORD.parent[person.gender]} of ${name(childId)}${otherParent ? ` (with ${name(otherParent)})` : ''}${edge.kind === 'biological' ? '' : ` (${edge.kind})`}`);
-    if (!otherParent && index.parentEdgesOf(childId).length === 1) wouldOrphan.push({ id: childId, name: name(childId) });
-  }
-  const descendants = descendantsOf(index, personId).map((id) => ({ id, name: name(id) }));
-  const modes: DeleteMode[] = ['remove'];
-  if (relationships.length > 0) modes.push('placeholder');
-  if (descendants.length > 0) modes.push('with-descendants');
-  return { name: name(personId), relationships, descendants, wouldOrphan, isFocus: graph.focusPersonId === personId, modes };
-}
-
-const CLEARED: PersonPatch = {
-  firstName: '',
-  lastName: null,
-  maidenName: null,
-  nickname: null,
-  suffix: null,
-  gender: 'unknown',
-  lifeStatus: 'unknown',
-  birthDate: null,
-  deathDate: null,
-  birthPlace: null,
-  maritalStatus: null,
-  email: null,
-  phone: null,
-  address: null,
-  photoUrl: null,
-  publicRecordUrl: null,
-  profession: null,
-  notes: null,
-  details: null,
-  socials: null,
-  isPlaceholder: true,
+const SPOUSE_LABEL: Record<Gender, string> = {
+  male: 'Husband',
+  female: 'Wife',
+  other: 'Partner',
+  pet: 'Partner',
+  unknown: 'Partner',
 };
 
-/**
- * Ops for deleting a person. Three cascades, each named in full before it runs (SPEC §3):
- * - `remove` takes only this person; children whose last parent this was become roots of
- *   their own, which §3 allows ("a person may have zero parents"). `wouldOrphan` names them
- *   so the dialog can say so first — see ADR 026.
- * - `placeholder` keeps every relationship and clears the person's details;
- * - `with-descendants` removes the whole branch below them too.
- */
-export function planDeletePerson(
-  graph: TreeGraph,
-  personId: string,
-  mode: DeleteMode,
-  options: { newFocusId?: string | null } = {},
-): ChangeOp[] {
-  const index = indexGraph(graph);
-  if (!index.person(personId)) throw new PlanError('That person is no longer in this tree.', 'not_found');
+const CHILD_LABEL: Record<Gender, string> = {
+  male: 'Son',
+  female: 'Daughter',
+  other: 'Child',
+  pet: 'Pet',
+  unknown: 'Child',
+};
 
-  if (mode === 'placeholder') {
-    return [{ op: 'person.update', id: personId, patch: CLEARED }];
-  }
+const PARENT_LABEL: Record<Gender, string> = {
+  male: 'Father',
+  female: 'Mother',
+  other: 'Parent',
+  pet: 'Parent',
+  unknown: 'Parent',
+};
 
-  const doomed = new Set([personId, ...(mode === 'with-descendants' ? descendantsOf(index, personId) : [])]);
-  const ops: ChangeOp[] = [];
-  if (graph.focusPersonId && doomed.has(graph.focusPersonId)) {
-    const fallback = options.newFocusId ?? graph.people.find((person) => !doomed.has(person.id))?.id ?? null;
-    ops.push({ op: 'tree.setFocus', personId: fallback });
-  }
-  for (const edge of graph.parentChildren) {
-    if (doomed.has(edge.childId)) ops.push({ op: 'parentChild.delete', id: edge.id });
-  }
-  for (const union of graph.unions) {
-    const partners = union.partnerBId ? [union.partnerAId, union.partnerBId] : [union.partnerAId];
-    const remaining = partners.filter((id) => !doomed.has(id));
-    if (remaining.length === partners.length) continue;
-    const childEdges = index.childEdgesOf(union.id).filter((edge) => !doomed.has(edge.childId));
-    if (remaining.length === 0 || childEdges.length === 0) {
-      // Nobody left to be a family, or a partnership with no children: nothing to keep. Any
-      // children of a family with no parent left become roots — a union can't outlive its partners.
-      for (const edge of childEdges) ops.push({ op: 'parentChild.delete', id: edge.id });
-      ops.push({ op: 'union.delete', id: union.id });
-    } else {
-      ops.push({ op: 'union.update', id: union.id, patch: { partnerAId: remaining[0] as string, partnerBId: null } });
-    }
-  }
-  for (const id of doomed) ops.push({ op: 'person.delete', id });
-  return ops;
+export function spouseLabel(gender: Gender): string {
+  return SPOUSE_LABEL[gender];
+}
+
+export function childLabel(gender: Gender): string {
+  return CHILD_LABEL[gender];
+}
+
+export function parentLabel(gender: Gender): string {
+  return PARENT_LABEL[gender];
 }
