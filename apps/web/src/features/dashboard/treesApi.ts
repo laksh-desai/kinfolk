@@ -17,13 +17,34 @@ export const treesApi = {
   remove: (treeId: string, confirmName: string) => api<undefined>(`/api/trees/${treeId}`, { method: 'DELETE', body: { confirmName } }),
 };
 
-/** After a rename, every cached copy of the tree shows the new name at once. */
+/** After a rename or designation change, every cached copy of the tree updates at once. */
 export function storeTreeDetails(tree: TreeDto): void {
   queryClient.setQueryData<TreeGraphResponse>(treeGraphQuery(tree.id).queryKey, (current) =>
-    current ? { ...current, tree: { ...current.tree, name: tree.name, description: tree.description, updatedAt: tree.updatedAt } } : current,
+    current
+      ? {
+          ...current,
+          tree: {
+            ...current.tree,
+            name: tree.name,
+            description: tree.description,
+            designation: tree.designation ?? null,
+            updatedAt: tree.updatedAt,
+          },
+        }
+      : current,
   );
   queryClient.setQueryData<TreeSummaryDto[]>(treesQuery.queryKey, (current) =>
-    current?.map((summary) => (summary.id === tree.id ? { ...summary, name: tree.name, description: tree.description, updatedAt: tree.updatedAt } : summary)),
+    current?.map((summary) =>
+      summary.id === tree.id
+        ? {
+            ...summary,
+            name: tree.name,
+            description: tree.description,
+            designation: tree.designation ?? null,
+            updatedAt: tree.updatedAt,
+          }
+        : summary,
+    ),
   );
 }
 

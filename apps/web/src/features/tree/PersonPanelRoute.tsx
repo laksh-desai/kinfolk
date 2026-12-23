@@ -30,12 +30,13 @@ export function Component() {
   if (!person || !relatives) return <PersonNotFound treeId={tree.id} />;
 
   const isFocus = view.graph.focusPersonId === person.id;
-  const relation = relationLabel(view, person.id);
+  const isPet = person.gender === 'pet';
+  const relation = isPet ? null : relationLabel(view, person.id);
   const today = toCalendarDay(new Date());
   const node = view.layout.nodes.find((candidate) => candidate.personId === person.id);
   const age = ageLabel(person, today);
   const facts: Array<[string, string]> = [
-    ['Relationship', relation ?? (isFocus ? 'Focus of this tree' : '—')],
+    ...(!isPet ? ([['Relationship', relation ?? (isFocus ? 'Focus of this tree' : '—')]] as Array<[string, string]>) : []),
     ['Born', person.birthDate ? formatPartialDate(person.birthDate, 'long') : 'Not recorded'],
     ...(person.lifeStatus === 'deceased' ? ([['Died', person.deathDate ? formatPartialDate(person.deathDate, 'long') : 'Date not recorded']] as Array<[string, string]>) : []),
     ['Status', age ? `${LIFE_WORD[person.lifeStatus]} · ${age}` : LIFE_WORD[person.lifeStatus]],

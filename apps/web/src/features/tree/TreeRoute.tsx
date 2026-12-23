@@ -215,7 +215,16 @@ export function Component() {
             Send for review
           </Link>
         ) : null}
-        {count > 0 ? <ExportMenu input={{ graph: view.graph, layout: view.layout, treeName: tree.name, relationOf: (personId) => relationLabel(view, personId) ?? null }} /> : null}
+        {count > 0 ? (
+          <ExportMenu
+            input={{
+              graph: view.graph,
+              layout: view.layout,
+              treeName: tree.name,
+              relationOf: (personId) => (view.index.person(personId)?.gender === 'pet' ? null : (relationLabel(view, personId) ?? null)),
+            }}
+          />
+        ) : null}
         {count > 0 || editable ? (
           <Menu
             trigger={

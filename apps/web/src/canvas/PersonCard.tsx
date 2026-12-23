@@ -140,7 +140,7 @@ export const PersonCard = memo(function PersonCard({
 }: PersonCardProps) {
   const detailsId = useId();
   const deceased = person.lifeStatus === 'deceased';
-  const visibleRelation = !isFocus ? descendantFamilyLabel(relation) : null;
+  const visibleRelation = !isFocus && person.gender !== 'pet' ? descendantFamilyLabel(relation) : null;
   const statusOrAge = statusOrAgeLine(person, today);
   const birthText = formatNumericDate(person.birthDate);
   const genderWord = GENDER_LABEL[person.gender];
@@ -171,7 +171,7 @@ export const PersonCard = memo(function PersonCard({
         type="button"
         data-person-id={person.id}
         tabIndex={isTabStop ? 0 : -1}
-        aria-label={`${name}${relation ? `, ${relation}` : ''}${isFocus ? ', focus person' : ''}${isClient && !isFocus ? ', client' : ''}`}
+        aria-label={`${name}${visibleRelation ? `, ${visibleRelation}` : ''}${isFocus ? ', focus person' : ''}${isClient && !isFocus ? ', client' : ''}`}
         aria-describedby={detailsId}
         aria-current={isSelected ? 'true' : undefined}
         onClick={() => onSelect(person.id)}
