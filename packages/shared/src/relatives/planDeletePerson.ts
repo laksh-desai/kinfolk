@@ -2,21 +2,25 @@ import type { ChangeOp } from '../schemas/changeSet';
 import type { TreeGraph } from '../schemas/graph';
 import type { Gender, Person } from '../schemas/person';
 
-export type DeleteMode = 'detach' | 'delete_subtree';
+export type DeleteMode = 'remove' | 'placeholder' | 'with-descendants';
 
-export interface DeletionImpact {
-  person: Person;
-  unionIds: string[];
-  parentChildIds: string[];
-  descendants: Person[];
-  orphanedChildren: Person[];
+export interface NamedPerson {
+  id: string;
+  name: string;
 }
 
-export interface DeletePlan {
-  ops: ChangeOp[];
-  impact: DeletionImpact;
-  headline: string;
-  summary: string;
+export interface DeletionRelationship {
+  id: string;
+  name: string;
+  label: string;
+}
+
+export interface DeletionImpact {
+  name: string;
+  relationships: DeletionRelationship[];
+  descendants: NamedPerson[];
+  wouldOrphan: NamedPerson[];
+  modes: DeleteMode[];
 }
 
 const SPOUSE_LABEL: Record<Gender, string> = {
@@ -43,19 +47,11 @@ const PARENT_LABEL: Record<Gender, string> = {
   unknown: 'Parent',
 };
 
-export function spouseLabel(gender: Gender): string {
-  return SPOUSE_LABEL[gender];
+function displayName(person: Person): string {
+  return [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || 'Unnamed person';
 }
 
-export function childLabel(gender: Gender): string {
-  return CHILD_LABEL[gender];
-}
-
-export function parentLabel(gender: Gender): string {
-  return PARENT_LABEL[gender];
-}
-
-function collectDescendants(graph: TreeGraph, rootId: string): Person[] {
+function collectDescendants(graph: TreeGraph, rootId: string): NamedPerson[] {
   const peopleById = new Map(graph.people.map((person) => [person.id, person]));
   const visited = new Set<string>();
   const queue: string[] = [rootId];
@@ -77,90 +73,132 @@ function collectDescendants(graph: TreeGraph, rootId: string): Person[] {
 
   return [...visited]
     .map((id) => peopleById.get(id))
-    .filter((person): person is Person => Boolean(person));
+    .filter((person): person is Person => Boolean(person))
+    .map((person) => ({ id: person.id, name: displayName(person) }));
 }
 
 export function deletionImpact(graph: TreeGraph, personId: string): DeletionImpact {
   const peopleById = new Map(graph.people.map((person) => [person.id, person]));
-  const person = peopleById.get(personId) as Person;
-  const unionIds = graph.unions
-    .filter((union) => union.partnerAId === personId || union.partnerBId === personId)
-    .map((union) => union.id);
-  const unionIdSet = new Set(unionIds);
-  const parentChildIds = graph.parentChildren
-    .filter((edge) => edge.childId === personId || unionIdSet.has(edge.unionId))
-    .map((edge) => edge.id);
-  const descendants = collectDescendants(graph, personId);
+  const person = peopleById.get(personId);
+  const name = person ? displayName(person) : 'Unnamed person';
 
-  const remainingEdges = graph.parentChildren.filter((edge) => !parentChildIds.includes(edge.id));
-  const childIdsFromUnions = new Set(
-    graph.parentChildren.filter((edge) => unionIdSet.has(edge.unionId)).map((edge) => edge.childId),
-  );
-  const orphanedChildren = [...childIdsFromUnions]
-    .filter((childId) => !remainingEdges.some((edge) => edge.childId === childId))
-    .map((childId) => peopleById.get(childId))
-    .filter((candidate): candidate is Person => Boolean(candidate));
+  const relationships: DeletionRelationship[] = [];
+  const personUnions = graph.unions.filter((union) => union.partnerAId === personId || union.partnerBId === personId);
+  const personUnionIds = new Set(personUnions.map((union) => union.id));
 
-  return { person, unionIds, parentChildIds, descendants, orphanedChildren };
-}
-
-export function planDeletePerson(graph: TreeGraph, personId: string, mode: DeleteMode = 'detach'): DeletePlan {
-  const impact = deletionImpact(graph, personId);
-  const ops: ChangeOp[] = [];
-  const personIdsToDelete = new Set<string>([personId]);
-
-  if (mode === 'delete_subtree') {
-    for (const descendant of impact.descendants) personIdsToDelete.add(descendant.id);
-  }
-
-  const unionsToRemove = graph.unions.filter(
-    (union) =>
-      union.partnerAId === personId ||
-      union.partnerBId === personId ||
-      (mode === 'delete_subtree' &&
-        (personIdsToDelete.has(union.partnerAId) || (union.partnerBId !== null && personIdsToDelete.has(union.partnerBId)))),
-  );
-  const unionIdsToRemove = new Set(unionsToRemove.map((union) => union.id));
-
-  for (const edge of graph.parentChildren) {
-    if (
-      edge.childId === personId ||
-      unionIdsToRemove.has(edge.unionId) ||
-      (mode === 'delete_subtree' && personIdsToDelete.has(edge.childId))
-    ) {
-      ops.push({ op: 'parentChild.remove', id: edge.id });
+  for (const union of personUnions) {
+    const partnerId = union.partnerAId === personId ? union.partnerBId : union.partnerAId;
+    const partner = partnerId ? peopleById.get(partnerId) : undefined;
+    if (partner) {
+      relationships.push({ id: partner.id, name: displayName(partner), label: SPOUSE_LABEL[partner.gender] });
     }
   }
 
-  for (const union of unionsToRemove) {
-    if (mode === 'detach' && union.partnerBId !== null) {
-      const remainingPartner = union.partnerAId === personId ? union.partnerBId : union.partnerAId;
+  for (const edge of graph.parentChildren) {
+    if (personUnionIds.has(edge.unionId)) {
+      const child = peopleById.get(edge.childId);
+      if (child) {
+        relationships.push({ id: child.id, name: displayName(child), label: CHILD_LABEL[child.gender] });
+      }
+    } else if (edge.childId === personId) {
+      const union = graph.unions.find((candidate) => candidate.id === edge.unionId);
+      if (union) {
+        for (const parentId of [union.partnerAId, union.partnerBId]) {
+          const parent = parentId ? peopleById.get(parentId) : undefined;
+          if (parent) {
+            relationships.push({ id: parent.id, name: displayName(parent), label: PARENT_LABEL[parent.gender] });
+          }
+        }
+      }
+    }
+  }
+
+  const descendants = collectDescendants(graph, personId);
+  const soloUnionIds = new Set(personUnions.filter((union) => union.partnerBId === null).map((union) => union.id));
+  const wouldOrphan = graph.parentChildren
+    .filter((edge) => soloUnionIds.has(edge.unionId))
+    .map((edge) => peopleById.get(edge.childId))
+    .filter((child): child is Person => Boolean(child))
+    .map((child) => ({ id: child.id, name: displayName(child) }));
+
+  const modes: DeleteMode[] = ['remove'];
+  if (relationships.length > 0) modes.push('placeholder');
+  if (descendants.length > 0) modes.push('with-descendants');
+
+  return { name, relationships, descendants, wouldOrphan, modes };
+}
+
+export function planDeletePerson(
+  graph: TreeGraph,
+  personId: string,
+  mode: DeleteMode = 'remove',
+  _options?: unknown,
+): ChangeOp[] {
+  if (mode === 'placeholder') {
+    return [
+      {
+        op: 'person.update',
+        id: personId,
+        patch: {
+          firstName: '',
+          lastName: null,
+          maidenName: null,
+          nickname: null,
+          suffix: null,
+          isPlaceholder: true,
+        },
+      },
+    ];
+  }
+
+  const ops: ChangeOp[] = [];
+  const personIdsToDelete = new Set<string>([personId]);
+
+  if (mode === 'with-descendants') {
+    for (const descendant of collectDescendants(graph, personId)) {
+      personIdsToDelete.add(descendant.id);
+    }
+  }
+
+  const unionsToTouch = graph.unions.filter(
+    (union) =>
+      personIdsToDelete.has(union.partnerAId) ||
+      (union.partnerBId !== null && personIdsToDelete.has(union.partnerBId)),
+  );
+  const unionsBeingDeleted = new Set<string>();
+
+  for (const union of unionsToTouch) {
+    const aDeleted = personIdsToDelete.has(union.partnerAId);
+    const bDeleted = union.partnerBId === null || personIdsToDelete.has(union.partnerBId);
+    if (aDeleted && bDeleted) {
+      unionsBeingDeleted.add(union.id);
+    }
+  }
+
+  for (const edge of graph.parentChildren) {
+    if (personIdsToDelete.has(edge.childId) || unionsBeingDeleted.has(edge.unionId)) {
+      ops.push({ op: 'parentChild.delete', id: edge.id });
+    }
+  }
+
+  for (const union of unionsToTouch) {
+    if (unionsBeingDeleted.has(union.id)) {
+      ops.push({ op: 'union.delete', id: union.id });
+    } else {
+      const remainingPartner = personIdsToDelete.has(union.partnerAId)
+        ? (union.partnerBId as string)
+        : union.partnerAId;
       ops.push({
         op: 'union.update',
         id: union.id,
         patch: { partnerAId: remainingPartner, partnerBId: null },
       });
-    } else {
-      ops.push({ op: 'union.remove', id: union.id });
     }
   }
 
   for (const id of personIdsToDelete) {
-    ops.push({ op: 'person.remove', id });
+    ops.push({ op: 'person.delete', id });
   }
 
-  const name = personDisplayNameFallback(impact.person);
-  return {
-    ops,
-    impact,
-    headline: `Remove ${name}`,
-    summary:
-      mode === 'delete_subtree'
-        ? `Removes ${name} and ${impact.descendants.length} descendant(s).`
-        : `Removes ${name} from the tree.`,
-  };
-}
-
-function personDisplayNameFallback(person: Person): string {
-  return [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || 'this person';
+  return ops;
 }

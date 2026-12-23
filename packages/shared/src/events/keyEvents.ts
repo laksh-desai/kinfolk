@@ -1,7 +1,17 @@
 import type { CalendarDay } from '../dates/partialDate';
 import type { PartialDate } from '../schemas/dates';
 import type { GraphShape } from '../schemas/graph';
-import type { Person } from '../schemas/person';
+import type { Gender, LifeStatus } from '../schemas/person';
+
+export interface EventPerson {
+  id: string;
+  firstName: string;
+  lastName: string | null;
+  gender?: Gender;
+  lifeStatus: LifeStatus;
+  birthDate?: PartialDate | null;
+  isPlaceholder?: boolean;
+}
 
 export interface KeyEventPerson {
   id: string;
@@ -13,38 +23,29 @@ export interface KeyEvent {
   treeId: string;
   treeName: string;
   type: 'birthday' | 'anniversary';
-  kind: 'birthday' | 'anniversary';
   title: string;
   month: number;
+  day: number;
   on: CalendarDay;
+  daysUntil: number;
   milestone: number | null;
   people: KeyEventPerson[];
-  personId: string;
-  personName: string;
-  date: PartialDate;
-  years: number | null;
-  daysUntil: number;
+  approximate?: boolean;
 }
 
 export interface EventTree {
   treeId: string;
   treeName: string;
-  people: Person[];
+  people: EventPerson[];
   unions: GraphShape['unions'];
 }
 
-export function undatablePeople(tree: EventTree): Person[] {
+export function undatablePeople(tree: EventTree): EventPerson[] {
   return tree.people.filter((person) => {
     const birth = person.birthDate;
     if (!birth) return false;
     return birth.month === null || birth.day === null;
   });
-}
-
-function dayOfYearUtc(year: number, month: number, day: number): number {
-  const start = Date.UTC(year, 0, 1);
-  const target = Date.UTC(year, month - 1, day);
-  return Math.round((target - start) / 86_400_000);
 }
 
 export function daysBetween(from: CalendarDay, to: CalendarDay): number {
@@ -53,27 +54,21 @@ export function daysBetween(from: CalendarDay, to: CalendarDay): number {
   return Math.round((toUtc - fromUtc) / 86_400_000);
 }
 
-export function nextOccurrence(
-  today: CalendarDay,
-  month: number,
-  day: number,
-): { on: CalendarDay; daysUntil: number; occurrenceYear: number } {
+export function nextOccurrence(month: number, day: number, today: CalendarDay): CalendarDay {
   const clampedDay = Math.min(day, new Date(Date.UTC(today.year, month, 0)).getUTCDate());
-  let occurrenceYear = today.year;
-  let on: CalendarDay = { year: occurrenceYear, month, day: clampedDay };
-  let daysUntil = daysBetween(today, on);
+  let year = today.year;
+  let candidate: CalendarDay = { year, month, day: clampedDay };
 
-  if (daysUntil < 0) {
-    occurrenceYear += 1;
-    const nextClampedDay = Math.min(day, new Date(Date.UTC(occurrenceYear, month, 0)).getUTCDate());
-    on = { year: occurrenceYear, month, day: nextClampedDay };
-    daysUntil = daysBetween(today, on);
+  if (daysBetween(today, candidate) < 0) {
+    year += 1;
+    const nextClampedDay = Math.min(day, new Date(Date.UTC(year, month, 0)).getUTCDate());
+    candidate = { year, month, day: nextClampedDay };
   }
 
-  return { on, daysUntil, occurrenceYear };
+  return candidate;
 }
 
-function personDisplayName(person: Person): string {
+function personDisplayName(person: EventPerson): string {
   return [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || 'Unnamed person';
 }
 
@@ -86,28 +81,26 @@ export function keyEventsForTree(tree: EventTree, today: CalendarDay, windowDays
     const birth = person.birthDate;
     if (!birth || birth.month === null || birth.day === null) continue;
 
-    const { on, daysUntil, occurrenceYear } = nextOccurrence(today, birth.month, birth.day);
+    const on = nextOccurrence(birth.month, birth.day, today);
+    const daysUntil = daysBetween(today, on);
     if (daysUntil > windowDays) continue;
 
     const personName = personDisplayName(person);
-    const years = birth.year === null ? null : Math.max(0, occurrenceYear - birth.year);
+    const milestone = birth.year === null ? null : Math.max(0, on.year - birth.year);
 
     events.push({
-      id: `birthday:${tree.treeId}:${person.id}:${occurrenceYear}`,
+      id: `birthday:${tree.treeId}:${person.id}:${on.year}`,
       treeId: tree.treeId,
       treeName: tree.treeName,
       type: 'birthday',
-      kind: 'birthday',
       title: `${personName}’s birthday`,
       month: birth.month,
+      day: birth.day,
       on,
-      milestone: years,
-      people: [{ id: person.id, name: personName }],
-      personId: person.id,
-      personName,
-      date: birth,
-      years,
       daysUntil,
+      milestone,
+      people: [{ id: person.id, name: personName }],
+      approximate: birth.approximate,
     });
   }
 
@@ -121,30 +114,28 @@ export function keyEventsForTree(tree: EventTree, today: CalendarDay, windowDays
     if (!partnerA || partnerA.lifeStatus === 'deceased') continue;
     if (partnerB && partnerB.lifeStatus === 'deceased') continue;
 
-    const { on, daysUntil, occurrenceYear } = nextOccurrence(today, start.month, start.day);
+    const on = nextOccurrence(start.month, start.day, today);
+    const daysUntil = daysBetween(today, on);
     if (daysUntil > windowDays) continue;
 
-    const partners = [partnerA, partnerB].filter((candidate): candidate is Person => Boolean(candidate));
+    const partners = [partnerA, partnerB].filter((candidate): candidate is EventPerson => Boolean(candidate));
     const people = partners.map((candidate) => ({ id: candidate.id, name: personDisplayName(candidate) }));
-    const personName = people.map((entry) => entry.name).join(' & ');
-    const years = start.year === null ? null : Math.max(0, occurrenceYear - start.year);
+    const label = people.map((entry) => entry.name).join(' & ');
+    const milestone = start.year === null ? null : Math.max(0, on.year - start.year);
 
     events.push({
-      id: `anniversary:${tree.treeId}:${union.id}:${occurrenceYear}`,
+      id: `anniversary:${tree.treeId}:${union.id}:${on.year}`,
       treeId: tree.treeId,
       treeName: tree.treeName,
       type: 'anniversary',
-      kind: 'anniversary',
-      title: `${personName}’s anniversary`,
+      title: `${label}’s anniversary`,
       month: start.month,
+      day: start.day,
       on,
-      milestone: years,
-      people,
-      personId: partnerA.id,
-      personName,
-      date: start,
-      years,
       daysUntil,
+      milestone,
+      people,
+      approximate: start.approximate,
     });
   }
 
@@ -152,10 +143,7 @@ export function keyEventsForTree(tree: EventTree, today: CalendarDay, windowDays
 }
 
 export function keyEvents(trees: ReadonlyArray<EventTree>, today: CalendarDay, windowDays = 60): KeyEvent[] {
-  const events = trees.flatMap((tree) => keyEventsForTree(tree, today, windowDays));
-  return events.sort(
-    (a, b) =>
-      a.daysUntil - b.daysUntil ||
-      dayOfYearUtc(2000, a.date.month ?? 1, a.date.day ?? 1) - dayOfYearUtc(2000, b.date.month ?? 1, b.date.day ?? 1),
-  );
+  return trees
+    .flatMap((tree) => keyEventsForTree(tree, today, windowDays))
+    .sort((a, b) => a.daysUntil - b.daysUntil || a.month - b.month || a.day - b.day);
 }
