@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 
 export function NotFoundRoute() {
   useEffect(() => {
-    document.title = 'Page not found · Kinfolk';
+    document.title = 'Page not found · HeartNest';
   }, []);
   return (
     <div className="flex min-h-screen flex-col bg-ground">

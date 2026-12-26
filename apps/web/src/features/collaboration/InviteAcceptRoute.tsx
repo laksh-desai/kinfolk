@@ -80,7 +80,7 @@ export function Component() {
   }
 
   return (
-    <AuthLayout title={`${inviter} invited you to Kinfolk`} intro={`They’re building the family tree “${treeName}” and added you as ${personName}.`}>
+    <AuthLayout title={`${inviter} invited you to HeartNest`} intro={`They’re building the family tree “${treeName}” and added you as ${personName}.`}>
       <div className="flex flex-col gap-4 text-base">
         <FormAlert message={error} />
         <p>Accept to build your own side of the family. When it’s ready, you can ask to link it to {personName} in their tree, so both stay connected.</p>

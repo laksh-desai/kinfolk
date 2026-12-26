@@ -14,7 +14,7 @@ describe('serving the built web app', () => {
 
   beforeAll(async () => {
     mkdirSync(path.join(dist, 'assets'), { recursive: true });
-    writeFileSync(path.join(dist, 'index.html'), '<!doctype html><title>Kinfolk</title><div id="root"></div>');
+    writeFileSync(path.join(dist, 'index.html'), '<!doctype html><title>HeartNest</title><div id="root"></div>');
     // Big enough to be worth compressing: the real chunks are hundreds of kilobytes.
     writeFileSync(path.join(dist, 'assets', 'index-abc123.js'), `console.log("app");\n${'// padding\n'.repeat(200)}`);
     writeFileSync(path.join(dist, 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');

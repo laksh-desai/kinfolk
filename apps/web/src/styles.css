@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens. One system for the whole app, built on the ATS navy: a cool paper ground in
+ * Design tokens. One system for the whole app, built on a deep navy: a cool paper ground in
  * daylight, a deep navy ground at night, one restrained accent, semantic status colours, and
  * the two colours that mark a person's gender on a card. Every text/background pair used in the UI is
  * checked for 4.5:1 contrast in src/components/tokens.test.ts — change a value here and
@@ -35,7 +35,6 @@
   --kf-female: #8d2a63;
   --kf-female-soft: #fadfee;
   --kf-focus: #102a5e;
-  --kf-brand-ink: #102a5e;
   --kf-canvas: #eef2f7;
   --kf-canvas-grid: #dfe5ee;
   --kf-edge: #67728a;
@@ -71,7 +70,6 @@
   --kf-female: #f0a6cb;
   --kf-female-soft: #33192a;
   --kf-focus: #8fb5ee;
-  --kf-brand-ink: #dce4f0;
   --kf-canvas: #0a101d;
   --kf-canvas-grid: #151f31;
   --kf-edge: #8b99b2;
@@ -133,32 +131,36 @@
 }
 
 /*
- * The ATS logos. One navy PNG each, painted through a CSS mask so the artwork takes the brand
- * navy in daylight and a pale ink at night without shipping a second copy or any JavaScript.
- * Exports use the same PNGs directly, where the navy is right on white paper.
+ * The Mango Enterprises logos, in their own colours. The full logo has a second file with pale
+ * lettering for the dark theme, since its dark green name would vanish on navy.
  */
+@layer components {
+  /* In a layer, so `hidden` and `sm:hidden` can still choose between the two. */
+  .brand-mark,
+  .brand-lockup {
+    display: inline-block;
+  }
+}
+
 .brand-mark,
 .brand-lockup {
-  display: inline-block;
-  background-color: var(--kf-brand-ink);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  mask-position: center;
-  -webkit-mask-size: contain;
-  mask-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
 }
 
 .brand-mark {
-  aspect-ratio: 512 / 392;
-  -webkit-mask-image: url('/brand/ats-mark.png');
-  mask-image: url('/brand/ats-mark.png');
+  aspect-ratio: 1;
+  background-image: url('/brand/mango-mark.svg');
 }
 
 .brand-lockup {
-  aspect-ratio: 900 / 214;
-  -webkit-mask-image: url('/brand/ats-lockup.png');
-  mask-image: url('/brand/ats-lockup.png');
+  aspect-ratio: 281 / 104;
+  background-image: url('/brand/mango-logo.svg');
+}
+
+:root[data-theme='dark'] .brand-lockup {
+  background-image: url('/brand/mango-logo-white-text.svg');
 }
 
 @layer base {

@@ -28,6 +28,6 @@ describe('a staff product: no way in to client self-service', () => {
     const server = mockTreeServer();
     await renderApp(`/trees/${TREE_ID}/people/${server.seed.people.kiran.id}`);
     expect(await screen.findByRole('link', { name: /Merge with/ })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Invite to Kinfolk' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Invite to HeartNest' })).not.toBeInTheDocument();
   }, 60_000);
 });

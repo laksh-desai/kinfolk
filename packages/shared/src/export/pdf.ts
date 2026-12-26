@@ -127,7 +127,7 @@ export function buildPdf(document: PdfDocument): Uint8Array {
   text(`${catalogId} 0 obj\n<< /Type /Catalog /Pages ${pagesId} 0 R >>\nendobj\n`);
   offsets[pagesId] = length;
   text(`${pagesId} 0 obj\n<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>\nendobj\n`);
-  const infoId = object(() => text(`<< /Title (${pdfString(document.title)}) /Producer (Kinfolk) >>`));
+  const infoId = object(() => text(`<< /Title (${pdfString(document.title)}) /Producer (HeartNest) >>`));
 
   const xrefOffset = length;
   const size = nextId;

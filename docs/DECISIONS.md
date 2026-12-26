@@ -1156,3 +1156,21 @@ export (sixty photos add about half a megabyte before rasterising); a photo that
 falls back to initials rather than failing the export. The print mark is an 800 KB file fetched
 only when someone exports. On a very wide tree the mark is limited by the page's height, so it
 covers the middle of the chart, not its whole width.
+
+## 048 — HeartNest, by Mango Enterprises
+Date: 2026-12-26
+Status: accepted
+
+**Context.** The owner renamed the product from Kinfolk to HeartNest (briefly Ancestra, never shipped) and asked for the Mango
+Enterprises logo beside the name in place of ATS Wealth Management. Supersedes the branding in
+ADR 033; the dark default, gender accents and signed, watermarked export stay.
+
+**Decision.** Every name and logo a person can see changes: headers, footers, page titles,
+emails and download names. Exported charts are the exception: the owner asked for them to keep
+the ATS tree behind and the ATS logo in the corner (`ats-*.png`). The logo keeps its own
+colours, with a pale-lettered version for the dark theme. Internal names stay `kinfolk`: the
+packages, database, browser storage keys, the account export's `format` field and the HMAC
+labels in `crypto.ts`. Renaming those would reset preferences or break links already sent.
+
+**Consequences.** The web address and the live `MAIL_FROM` value are set outside this
+repository and have to be changed there.

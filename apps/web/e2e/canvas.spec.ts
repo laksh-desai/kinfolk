@@ -53,7 +53,7 @@ test.describe('tree canvas in a real browser', () => {
     await page.getByRole('button', { name: /^Sita Sharma/ }).click();
     await expect(page).toHaveURL(new RegExp(`/trees/${treeId}/people/${seed!.people.sita.id}$`));
     await expect(page.getByRole('complementary', { name: 'Sita Sharma' })).toBeVisible();
-    await expect(page).toHaveTitle('Sita Sharma · Sharma family · Kinfolk');
+    await expect(page).toHaveTitle('Sita Sharma · Sharma family · HeartNest');
 
     await page.reload();
     await expect(page.getByRole('complementary', { name: 'Sita Sharma' })).toBeVisible();

@@ -29,7 +29,7 @@ describe('tree management from the tree page (SPEC §6.3, §6.24)', () => {
     await user.type(field, 'Sharma–Rao family{Enter}');
     expect(await screen.findByRole('heading', { level: 1, name: 'Sharma–Rao family' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Rename tree' })).toHaveFocus());
-    await waitFor(() => expect(document.title).toBe('Sharma–Rao family · Kinfolk'));
+    await waitFor(() => expect(document.title).toBe('Sharma–Rao family · HeartNest'));
     const toast = await findToast(/Renamed to Sharma–Rao family/);
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Sharma family' })).toBeInTheDocument();

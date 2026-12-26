@@ -50,7 +50,7 @@ export function resetStage(deps: AppDeps, request: FastifyRequest): ResetStage {
 
 /**
  * Always behaves identically whether or not the email has an account, so the endpoint can't
- * be used to discover who uses Kinfolk.
+ * be used to discover who uses HeartNest.
  */
 export async function requestPasswordReset(
   deps: AppDeps,
@@ -78,11 +78,11 @@ export async function requestPasswordReset(
     ]);
     await deps.mailer.send({
       to: user.email,
-      subject: `Your Kinfolk password reset code: ${code}`,
+      subject: `Your HeartNest password reset code: ${code}`,
       text: [
         `Hello ${user.firstName},`,
         '',
-        `Your code to reset your Kinfolk password is ${code}.`,
+        `Your code to reset your HeartNest password is ${code}.`,
         'It expires in 15 minutes. If you did not ask for this, you can ignore this email —',
         'your password has not changed.',
       ].join('\n'),

@@ -26,7 +26,7 @@ try {
 if (env.NODE_ENV === 'production' && env.ALLOW_DEV_ADAPTERS) {
   const lines = [
     '',
-    '  ⚠  Kinfolk is running as a PREVIEW deployment (ALLOW_DEV_ADAPTERS=true).',
+    '  ⚠  HeartNest is running as a PREVIEW deployment (ALLOW_DEV_ADAPTERS=true).',
     ...devAdaptersInUse(env).map((service) => `     · ${service}`),
     '     Do not put real client data in it.',
     '',

@@ -14,7 +14,7 @@ describe('tree SVG export (SPEC §5.3)', () => {
   const svg = treeSvg(graph, layout, {
     title: 'Sharma family',
     relationOf: (personId) => (graph.focusPersonId ? resolve(graph.focusPersonId, personId).label : null),
-    footer: 'Exported from Kinfolk',
+    footer: 'Exported from HeartNest',
   });
 
   it('draws every person and connector inside a canvas big enough for them', () => {
@@ -33,7 +33,7 @@ describe('tree SVG export (SPEC §5.3)', () => {
     expect(svg).toContain('>Deceased<');
     expect(svg).not.toContain('>Paternal grandmother<');
     expect(svg).toContain('<title>Sharma family</title>');
-    expect(svg).toContain('Exported from Kinfolk');
+    expect(svg).toContain('Exported from HeartNest');
     expect(svg).not.toContain('<script');
 
     const risky = treeSvg(

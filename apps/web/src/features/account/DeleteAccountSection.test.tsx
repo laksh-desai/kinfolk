@@ -14,7 +14,7 @@ async function openDeleteDialog() {
   const user = userEvent.setup();
   await renderApp('/account');
   await user.click(await screen.findByRole('button', { name: 'Delete account…' }));
-  return { user, dialog: await screen.findByRole('dialog', { name: 'Delete your Kinfolk account?' }) };
+  return { user, dialog: await screen.findByRole('dialog', { name: 'Delete your HeartNest account?' }) };
 }
 
 describe('deleting an account that owns trees (ADR 046)', () => {

@@ -82,7 +82,7 @@ const envSchema = z
       .string()
       .optional()
       .transform((value) =>
-        value === undefined || value.trim() === '' ? 'Kinfolk <no-reply@localhost>' : value.trim(),
+        value === undefined || value.trim() === '' ? 'HeartNest <no-reply@localhost>' : value.trim(),
       ),
     MAIL_OUTBOX_DIR: z
       .string()
@@ -182,7 +182,7 @@ export const ENV_KEYS: readonly string[] = Object.keys(envSchema.innerType().sha
 
 export class EnvValidationError extends Error {
   constructor(public readonly problems: string[]) {
-    super(`Kinfolk API cannot start. Fix these environment variables:\n  - ${problems.join('\n  - ')}`);
+    super(`HeartNest API cannot start. Fix these environment variables:\n  - ${problems.join('\n  - ')}`);
     this.name = 'EnvValidationError';
   }
 }

@@ -3,7 +3,7 @@ import { setThemePreference, useThemePreference, type ThemePreference } from '..
 import { AccountSection } from './AccountSection';
 
 const OPTIONS: Array<{ value: ThemePreference; label: string; description: string }> = [
-  { value: 'dark', label: 'Dark', description: 'Kinfolk’s default: pale text on deep navy, easier in dim rooms.' },
+  { value: 'dark', label: 'Dark', description: 'HeartNest’s default: pale text on deep navy, easier in dim rooms.' },
   { value: 'light', label: 'Light', description: 'Navy text on a cool paper background.' },
   { value: 'system', label: 'Match this device', description: 'Follows your computer’s light or dark setting.' },
 ];

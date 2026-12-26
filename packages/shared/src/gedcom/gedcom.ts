@@ -82,8 +82,8 @@ export function writeGedcom(graph: TreeGraph, options: GedcomWriteOptions): stri
   const unionRef = new Map(graph.unions.map((union, index) => [union.id, `F${index + 1}`]));
   const out: string[] = [
     '0 HEAD',
-    '1 SOUR Kinfolk',
-    '2 NAME Kinfolk',
+    '1 SOUR HeartNest',
+    '2 NAME HeartNest',
     '1 GEDC',
     '2 VERS 5.5.1',
     '2 FORM LINEAGE-LINKED',

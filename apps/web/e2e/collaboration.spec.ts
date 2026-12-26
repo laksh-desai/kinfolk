@@ -100,7 +100,7 @@ test('a relative is invited, builds their own tree, and the owner links it', asy
   expect(inviteLink).toBeTruthy();
 
   await relativePage.goto(inviteLink as string);
-  await expect(relativePage.getByRole('heading', { name: /invited you to Kinfolk$/ })).toBeVisible();
+  await expect(relativePage.getByRole('heading', { name: /invited you to HeartNest$/ })).toBeVisible();
   await relativePage.getByRole('button', { name: 'Accept invitation' }).click();
   await expect(relativePage).toHaveURL(/\/$/);
   await expect(page.getByRole('list', { name: 'Invitation progress' })).toContainText('Joined', { timeout: 15_000 });

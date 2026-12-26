@@ -70,7 +70,7 @@ export async function accessRoutes(app: FastifyInstance, opts: { deps: AppDeps; 
     const inviter = userDisplayName(user) ?? user.email;
     await deps.mailer.send({
       to: access.email,
-      subject: `${inviter} shared “${tree.name}” with you on Kinfolk`,
+      subject: `${inviter} shared “${tree.name}” with you on HeartNest`,
       text: [
         `${inviter} has invited you to ${access.role === 'editor' ? 'help edit' : 'view'} the family tree “${tree.name}”.`,
         '',
@@ -140,7 +140,7 @@ export async function accessRoutes(app: FastifyInstance, opts: { deps: AppDeps; 
     const from = previousName ?? user.email;
     await deps.mailer.send({
       to: access.email,
-      subject: `${from} made you the owner of “${tree.name}” on Kinfolk`,
+      subject: `${from} made you the owner of “${tree.name}” on HeartNest`,
       text: [
         `${from} has handed the family tree “${tree.name}” to you. You now decide who can see and edit it; ${from} can still edit it.`,
         '',

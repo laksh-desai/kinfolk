@@ -99,7 +99,7 @@ describe('deploying (ADR 036)', () => {
       S3_ACCESS_KEY_ID: 'key',
       S3_SECRET_ACCESS_KEY: 'secret',
       SMTP_URL: 'smtp://user:pass@smtp.example.com:587',
-      MAIL_FROM: 'Kinfolk <no-reply@example.com>',
+      MAIL_FROM: 'HeartNest <no-reply@example.com>',
     });
     expect(devAdaptersInUse(env)).toEqual([]);
   });
@@ -124,7 +124,7 @@ describe('disk storage declared persistent (ADR 044)', () => {
     ...valid,
     NODE_ENV: 'production',
     SMTP_URL: 'smtp://user:pass@smtp.example.com:587',
-    MAIL_FROM: 'Kinfolk <no-reply@example.com>',
+    MAIL_FROM: 'HeartNest <no-reply@example.com>',
   };
 
   it('stands in for S3 in production', () => {

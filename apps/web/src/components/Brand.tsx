@@ -1,20 +1,20 @@
 import { Link } from 'react-router-dom';
 import { cx } from '../lib/cx';
 
-/** The company Kinfolk is built for. One place, so it is never spelled two ways. */
-export const COMPANY = 'ATS Wealth Management';
+/** The company behind HeartNest. One place, so it is never spelled two ways. */
+export const COMPANY = 'Mango Enterprises';
 
 /**
- * The ATS tree on its own. Decorative wherever a readable "Kinfolk" sits beside it; give it a
+ * The mango on its own. Decorative wherever the company is already named beside it; give it a
  * `label` on the rare screen where the mark stands alone.
  */
 export function BrandMark({ className, label }: { className?: string; label?: string }) {
   return <span {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} className={cx('brand-mark', className)} />;
 }
 
-/** The full ATS lockup: tree, name, and "A Simplicity Company". */
-export function BrandLockup({ className }: { className?: string }) {
-  return <span role="img" aria-label={COMPANY} className={cx('brand-lockup', className)} />;
+/** The full Mango Enterprises logo: the mango and the name. Decorative when `decorative` is set. */
+export function BrandLockup({ className, decorative = false }: { className?: string; decorative?: boolean }) {
+  return <span {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': COMPANY })} className={cx('brand-lockup', className)} />;
 }
 
 interface WordmarkProps {
@@ -26,37 +26,43 @@ interface WordmarkProps {
 }
 
 /**
- * "Kinfolk, by ATS Wealth Management": the product name with the company under it, led by the
- * ATS tree. The byline is one line of small caps — present on every screen, never shouting.
+ * The product name with the Mango Enterprises logo beside it. Phones have no room for the whole
+ * logo in the header, so they get the mango alone.
  */
 export function Wordmark({ size = 'default', asText = false, className }: WordmarkProps) {
+  const large = size === 'large';
   const inner = (
     <>
-      <BrandMark className={size === 'large' ? 'h-10' : 'h-8'} />
-      <span className="flex min-w-0 flex-col justify-center gap-0.5">
-        <span className={cx('font-serif font-semibold leading-none text-ink', size === 'large' ? 'text-2xl' : 'text-xl')}>Kinfolk</span>
-        <span className="hidden text-[0.625rem] font-semibold uppercase leading-none tracking-[0.16em] text-ink-faint sm:block">by {COMPANY}</span>
-      </span>
+      <span className={cx('font-serif font-semibold leading-none text-ink', large ? 'text-2xl' : 'text-xl')}>HeartNest</span>
+      <span aria-hidden="true" className={cx('w-px shrink-0 bg-line-strong opacity-60', large ? 'h-9' : 'h-7')} />
+      <BrandMark className={cx('shrink-0 sm:hidden', large ? 'h-10' : 'h-8')} />
+      <BrandLockup decorative className={cx('hidden shrink-0 sm:inline-block', large ? 'h-12' : 'h-10')} />
     </>
   );
-  const classes = cx('inline-flex min-h-11 items-center gap-2.5', className);
-  if (asText) return <span className={classes}>{inner}</span>;
+  const classes = cx('inline-flex min-h-11 items-center gap-3', className);
+  if (asText) {
+    return (
+      <span role="img" aria-label={`HeartNest by ${COMPANY}`} className={classes}>
+        {inner}
+      </span>
+    );
+  }
   return (
-    <Link to="/" className={classes} aria-label={`Kinfolk by ${COMPANY} — home`}>
+    <Link to="/" className={classes} aria-label={`HeartNest by ${COMPANY} — home`}>
       {inner}
     </Link>
   );
 }
 
 /**
- * The ATS lockup, quietly, at the foot of the screens people outside the firm see: sign-in,
+ * The Mango Enterprises logo, quietly, at the foot of the screens people outside the firm see: sign-in,
  * an invitation, a shared tree. Inside the app the header wordmark already says it.
  */
 export function BrandFooter({ className }: { className?: string }) {
   return (
     <footer className={cx('flex flex-col items-center gap-2 border-t border-line px-4 py-6 text-center', className)}>
-      <BrandLockup className="h-9 opacity-90" />
-      <p className="text-sm text-ink-faint">Kinfolk is provided by {COMPANY}.</p>
+      <BrandLockup className="h-12" />
+      <p className="text-sm text-ink-faint">HeartNest is provided by {COMPANY}.</p>
     </footer>
   );
 }

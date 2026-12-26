@@ -115,7 +115,7 @@ export async function accountRoutes(app: FastifyInstance, opts: { deps: AppDeps;
     const data = await buildAccountExport(deps, user);
     const stamp = deps.now().toISOString().slice(0, 10);
     return reply
-      .header('content-disposition', `attachment; filename="kinfolk-export-${stamp}.json"`)
+      .header('content-disposition', `attachment; filename="heartnest-export-${stamp}.json"`)
       .header('cache-control', 'no-store')
       .type('application/json')
       .send(JSON.stringify(data, null, 2));

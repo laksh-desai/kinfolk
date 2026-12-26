@@ -5,14 +5,14 @@ import { BrandFooter, BrandLockup, BrandMark, COMPANY, Wordmark } from './Brand'
 
 const inRouter = (node: React.ReactNode) => render(<MemoryRouter>{node}</MemoryRouter>);
 
-describe('ATS branding (ADR 033)', () => {
+describe('Mango Enterprises branding (ADR 048)', () => {
   it('names the product and the company once, and links home', () => {
     inRouter(<Wordmark />);
-    const home = screen.getByRole('link', { name: `Kinfolk by ${COMPANY} — home` });
+    const home = screen.getByRole('link', { name: `HeartNest by ${COMPANY} — home` });
     expect(home).toHaveAttribute('href', '/');
-    expect(home).toHaveTextContent('Kinfolk');
-    expect(home).toHaveTextContent(`by ${COMPANY}`);
-    // The tree beside the name is decoration: the name is already there to read.
+    expect(home).toHaveTextContent('HeartNest');
+    // The logo beside the name is decoration: the link's own name already says both.
+    expect(home.querySelector('.brand-lockup')).toHaveAttribute('aria-hidden', 'true');
     expect(home.querySelector('.brand-mark')).toHaveAttribute('aria-hidden', 'true');
   });
 
@@ -22,12 +22,12 @@ describe('ATS branding (ADR 033)', () => {
   });
 
   it('labels a mark that stands alone', () => {
-    render(<BrandMark label="ATS" />);
-    expect(screen.getByRole('img', { name: 'ATS' })).toHaveClass('brand-mark');
+    render(<BrandMark label="Mango" />);
+    expect(screen.getByRole('img', { name: 'Mango' })).toHaveClass('brand-mark');
   });
 
   it('puts the footer lockup inside a landmark, so no content sits outside one', () => {
     render(<BrandFooter />);
-    expect(screen.getByRole('contentinfo')).toHaveTextContent(`Kinfolk is provided by ${COMPANY}.`);
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(`HeartNest is provided by ${COMPANY}.`);
   });
 });

@@ -36,7 +36,7 @@ test('dashboard → new tree → first person → list view → rename → delet
   await page.getByRole('textbox', { name: 'Tree name' }).fill('Osei–Mensah family');
   await page.getByRole('textbox', { name: 'Tree name' }).press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Osei–Mensah family' })).toBeVisible();
-  await expect(page).toHaveTitle("Samuel · Osei–Mensah family · Kinfolk");
+  await expect(page).toHaveTitle("Samuel · Osei–Mensah family · HeartNest");
 
   await page.goto('/');
   const card = page.getByRole('region', { name: 'Your trees' }).getByRole('listitem');
