@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { cx } from '../lib/cx';
 
-/** The company behind HeartNest. One place, so it is never spelled two ways. */
+/** The company behind HearthNest. One place, so it is never spelled two ways. */
 export const COMPANY = 'Mango Enterprises';
 
 /**
@@ -33,7 +33,7 @@ export function Wordmark({ size = 'default', asText = false, className }: Wordma
   const large = size === 'large';
   const inner = (
     <>
-      <span className={cx('font-serif font-semibold leading-none text-ink', large ? 'text-2xl' : 'text-xl')}>HeartNest</span>
+      <span className={cx('font-serif font-semibold leading-none text-ink', large ? 'text-2xl' : 'text-xl')}>HearthNest</span>
       <span aria-hidden="true" className={cx('w-px shrink-0 bg-line-strong opacity-60', large ? 'h-9' : 'h-7')} />
       <BrandMark className={cx('shrink-0 sm:hidden', large ? 'h-10' : 'h-8')} />
       <BrandLockup decorative className={cx('hidden shrink-0 sm:inline-block', large ? 'h-12' : 'h-10')} />
@@ -42,13 +42,13 @@ export function Wordmark({ size = 'default', asText = false, className }: Wordma
   const classes = cx('inline-flex min-h-11 items-center gap-3', className);
   if (asText) {
     return (
-      <span role="img" aria-label={`HeartNest by ${COMPANY}`} className={classes}>
+      <span role="img" aria-label={`HearthNest by ${COMPANY}`} className={classes}>
         {inner}
       </span>
     );
   }
   return (
-    <Link to="/" className={classes} aria-label={`HeartNest by ${COMPANY} — home`}>
+    <Link to="/" className={classes} aria-label={`HearthNest by ${COMPANY} — home`}>
       {inner}
     </Link>
   );
@@ -62,7 +62,7 @@ export function BrandFooter({ className }: { className?: string }) {
   return (
     <footer className={cx('flex flex-col items-center gap-2 border-t border-line px-4 py-6 text-center', className)}>
       <BrandLockup className="h-12" />
-      <p className="text-sm text-ink-faint">HeartNest is provided by {COMPANY}.</p>
+      <p className="text-sm text-ink-faint">HearthNest is provided by {COMPANY}.</p>
     </footer>
   );
 }

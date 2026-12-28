@@ -38,7 +38,7 @@ export function DeleteAccountSection() {
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title="Delete your HeartNest account?"
+        title="Delete your HearthNest account?"
         confirmLabel="Delete my account forever"
         pendingLabel="Deleting…"
         typeToConfirm={{ text: user.email, label: `Type your email, ${user.email}, to confirm` }}

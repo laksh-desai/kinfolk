@@ -42,7 +42,7 @@ const user = await prisma.user.upsert({
 });
 
 const trees = [
-  { name: 'Sharma family (sample)', description: 'Every family structure HeartNest supports, in one tree.', graph: buildSeedTree().graph },
+  { name: 'Sharma family (sample)', description: 'Every family structure HearthNest supports, in one tree.', graph: buildSeedTree().graph },
   { name: 'Large family (500 people)', description: 'Six generations, for checking speed on big trees.', graph: buildLargeTree() },
 ];
 

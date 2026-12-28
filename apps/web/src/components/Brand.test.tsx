@@ -8,9 +8,9 @@ const inRouter = (node: React.ReactNode) => render(<MemoryRouter>{node}</MemoryR
 describe('Mango Enterprises branding (ADR 048)', () => {
   it('names the product and the company once, and links home', () => {
     inRouter(<Wordmark />);
-    const home = screen.getByRole('link', { name: `HeartNest by ${COMPANY} — home` });
+    const home = screen.getByRole('link', { name: `HearthNest by ${COMPANY} — home` });
     expect(home).toHaveAttribute('href', '/');
-    expect(home).toHaveTextContent('HeartNest');
+    expect(home).toHaveTextContent('HearthNest');
     // The logo beside the name is decoration: the link's own name already says both.
     expect(home.querySelector('.brand-lockup')).toHaveAttribute('aria-hidden', 'true');
     expect(home.querySelector('.brand-mark')).toHaveAttribute('aria-hidden', 'true');
@@ -28,6 +28,6 @@ describe('Mango Enterprises branding (ADR 048)', () => {
 
   it('puts the footer lockup inside a landmark, so no content sits outside one', () => {
     render(<BrandFooter />);
-    expect(screen.getByRole('contentinfo')).toHaveTextContent(`HeartNest is provided by ${COMPANY}.`);
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(`HearthNest is provided by ${COMPANY}.`);
   });
 });

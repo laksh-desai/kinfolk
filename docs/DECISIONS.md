@@ -1157,11 +1157,11 @@ falls back to initials rather than failing the export. The print mark is an 800 
 only when someone exports. On a very wide tree the mark is limited by the page's height, so it
 covers the middle of the chart, not its whole width.
 
-## 048 — HeartNest, by Mango Enterprises
+## 048 — HearthNest, by Mango Enterprises
 Date: 2026-12-26
 Status: accepted
 
-**Context.** The owner renamed the product from Kinfolk to HeartNest (briefly Ancestra, never shipped) and asked for the Mango
+**Context.** The owner renamed the product from Kinfolk to HearthNest (by way of Ancestra and HeartNest) and asked for the Mango
 Enterprises logo beside the name in place of ATS Wealth Management. Supersedes the branding in
 ADR 033; the dark default, gender accents and signed, watermarked export stay.
 

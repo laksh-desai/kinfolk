@@ -25,7 +25,7 @@ describe('tree canvas', () => {
   it('renders every person as a named card, with the tree name as page title', async () => {
     const { seed } = await openSeedTree();
     expect(screen.getByRole('heading', { level: 1, name: 'Sharma family' })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe('Sharma family · HeartNest'));
+    await waitFor(() => expect(document.title).toBe('Sharma family · HearthNest'));
     const canvas = screen.getByRole('region', { name: 'Family tree canvas' });
     expect(within(canvas).getByRole('button', { name: 'Ravi Sharma, focus person' })).toBeInTheDocument();
     expect(within(canvas).getByRole('button', { name: 'Sita Sharma, Paternal grandmother' })).toBeInTheDocument();
@@ -97,7 +97,7 @@ describe('tree canvas', () => {
     expect(router.state.location.pathname).toBe(`/trees/${TREE_ID}/people/${seed.people.sita.id}`);
     const panel = await screen.findByRole('complementary', { name: 'Sita Sharma' });
     expect(within(panel).getByText('Paternal grandmother')).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe('Sita Sharma · Sharma family · HeartNest'));
+    await waitFor(() => expect(document.title).toBe('Sita Sharma · Sharma family · HearthNest'));
 
     screen.getByRole('button', { name: /^Sita Sharma/ }).focus();
     await user.keyboard('{Escape}');

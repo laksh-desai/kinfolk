@@ -61,7 +61,7 @@ describe('tree page editing affordances', () => {
     expect(screen.getByText('Ravi Sharma is Emma Becker’s first cousin.')).toBeInTheDocument();
     const steps = within(screen.getByRole('list', { name: 'How they connect' })).getAllByRole('listitem');
     expect(steps.map((step) => step.textContent)).toEqual(['1Emma Becker', '2Anita Becker', '3Mohan Sharma', '4Vikram Sharma', '5Ravi Sharma']);
-    await waitFor(() => expect(document.title).toBe('Compare two people · Sharma family · HeartNest'));
+    await waitFor(() => expect(document.title).toBe('Compare two people · Sharma family · HearthNest'));
     // Everyone off the path is dimmed; the path is not — and so are the connectors.
     expect(screen.getByRole('button', { name: /^Mohan Sharma/ })).not.toHaveClass('opacity-40');
     expect(screen.getByRole('button', { name: /^Priya Sharma/ })).toHaveClass('opacity-40');

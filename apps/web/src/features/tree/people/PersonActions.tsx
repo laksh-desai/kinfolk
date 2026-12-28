@@ -94,7 +94,7 @@ export function PersonActions({ tree, person, name, isFocus, focusId, hasDescend
             {CLIENT_SELF_SERVICE ? (
               <Link to={`${base}/invite`} className={buttonClasses('secondary')}>
                 <Icon name="mail" />
-                Invite to HeartNest
+                Invite to HearthNest
               </Link>
             ) : null}
             <Link to={`${base}/merge`} className={buttonClasses('secondary')}>

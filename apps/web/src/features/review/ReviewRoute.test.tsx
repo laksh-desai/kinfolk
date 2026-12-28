@@ -52,7 +52,7 @@ describe('the reviewer’s screen (SPEC §5.7)', () => {
     });
     const { router } = await renderApp('/review/tok123');
     expect(await screen.findByRole('heading', { level: 1, name: 'Sharma family' })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe('Review Sharma family · HeartNest'));
+    await waitFor(() => expect(document.title).toBe('Review Sharma family · HearthNest'));
     const review = screen.getByRole('complementary', { name: 'Review' });
     expect(review).toHaveTextContent('Ravi Sharma sent this to you 3 hours ago.');
     expect(review).toHaveTextContent('Please check the in-laws.');

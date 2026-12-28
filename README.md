@@ -1,7 +1,7 @@
-# Kinfolk
+# HearthNest
 
-A family-tree builder for financial advisors, trustees, and estate planners, built for
-**ATS Wealth Management**. A client maps their family — including the extended branches most
+A family-tree builder for financial advisors, trustees, and estate planners, from
+**Mango Enterprises**. A client maps their family — including the extended branches most
 tools cannot express — fills in contact detail, and submits the tree to a professional for
 review.
 

@@ -47,7 +47,7 @@ export async function invitationRoutes(app: FastifyInstance, opts: { deps: AppDe
   async function sendInvitationEmail(invitation: Invitation, token: string, inviter: string, treeName: string, personName: string) {
     await deps.mailer.send({
       to: invitation.email,
-      subject: `${inviter} invited you to build your family tree on HeartNest`,
+      subject: `${inviter} invited you to build your family tree on HearthNest`,
       text: [
         `${inviter} is mapping the family tree “${treeName}” and added you as ${personName}.`,
         '',

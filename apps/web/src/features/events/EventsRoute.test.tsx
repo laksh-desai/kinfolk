@@ -27,7 +27,7 @@ describe('key events screen (SPEC §5.8, §6.4)', () => {
     eventsApi({ events, needDates: [{ treeId: TREE_ID, treeName: 'Sharma family', count: 3 }] });
     await renderApp('/events');
     expect(await screen.findByRole('heading', { level: 1, name: 'Key events' })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe('Key events · HeartNest'));
+    await waitFor(() => expect(document.title).toBe('Key events · HearthNest'));
     const rows = within(await screen.findByRole('list', { name: 'Key events' })).getAllByRole('listitem');
     expect(rows.length).toBe(events.length);
     const first = rows[0] as HTMLElement;

@@ -43,7 +43,7 @@ export function Component() {
       intro="Welcome back. Your client family trees are where you left them."
       footer={
         <>
-          New to HeartNest?{' '}
+          New to HearthNest?{' '}
           <Link
             to={returnTo === '/' ? '/signup' : `/signup?${new URLSearchParams({ returnTo })}`}
             className="font-semibold text-accent underline underline-offset-4"
