@@ -35,6 +35,20 @@ export const deletionSummarySchema = z.object({
 });
 export type DeletionSummaryDto = z.infer<typeof deletionSummarySchema>;
 
+export const signInHistorySchema = z.object({
+  signIns: z.array(
+    z.object({
+      id: z.string(),
+      method: z.enum(['password', 'google', 'password_reset', 'sign_up']),
+      succeeded: z.boolean(),
+      ip: z.string().nullable(),
+      userAgent: z.string().nullable(),
+      createdAt: z.string(),
+    }),
+  ),
+});
+export type SignInHistoryDto = z.infer<typeof signInHistorySchema>;
+
 export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 

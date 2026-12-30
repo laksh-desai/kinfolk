@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestContext, type TestContext } from './testApp';
+import { createTestContext, signUpUser, type TestContext } from './testApp';
 
 const TOKEN = 'backup-token-that-is-at-least-32-chars-long';
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
@@ -68,13 +68,7 @@ describe('backup routes', () => {
       }
     }
     const client = ctx.client();
-    const signedUp = await client.post('/api/auth/signup', {
-      firstName: 'Some',
-      lastName: 'One',
-      email: 'backup-stranger@example.com',
-      password: 'long enough password',
-    });
-    expect(signedUp.statusCode).toBeLessThan(300);
+    await signUpUser(client, { email: 'backup-stranger@example.com' });
     expect((await client.get('/api/trees')).statusCode).toBe(200);
     expect((await client.get('/api/backup/files')).statusCode).toBe(404);
   });

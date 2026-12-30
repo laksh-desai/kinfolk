@@ -1,34 +1,17 @@
 import type { User } from '@prisma/client';
-import type { SignInInput, SignUpInput } from '@kinfolk/shared/schemas/auth';
+import type { SignInInput } from '@kinfolk/shared/schemas/auth';
 import { hashPassword, verifyPassword } from '../../lib/crypto';
 import type { AppDeps } from '../../lib/deps';
-import { ConflictError, UnauthorizedError } from '../../lib/errors';
+import { UnauthorizedError } from '../../lib/errors';
 import type { OAuthProfile } from './oauth/oauthProvider';
+import { recordFailedSignIn, type SignInOrigin } from './signInEvents';
 
-type ParsedSignUp = Required<SignUpInput>;
 type ParsedSignIn = Required<SignInInput>;
 
 // Verified against when the email is unknown, so response time doesn't reveal which emails exist.
 const DUMMY_HASH_PROMISE = hashPassword('kinfolk-timing-equaliser');
 
-export async function signUp(deps: AppDeps, input: ParsedSignUp): Promise<User> {
-  const existing = await deps.prisma.user.findUnique({ where: { email: input.email } });
-  if (existing) {
-    throw new ConflictError('An account with this email already exists. Sign in instead.', 'email_taken', {
-      email: 'An account with this email already exists. Sign in instead.',
-    });
-  }
-  return deps.prisma.user.create({
-    data: {
-      email: input.email,
-      firstName: input.firstName,
-      lastName: input.lastName,
-      passwordHash: await hashPassword(input.password),
-    },
-  });
-}
-
-export async function signIn(deps: AppDeps, input: ParsedSignIn): Promise<User> {
+export async function signIn(deps: AppDeps, input: ParsedSignIn, origin: SignInOrigin): Promise<User> {
   const user = await deps.prisma.user.findUnique({ where: { email: input.email } });
   let ok = false;
   if (user?.passwordHash) {
@@ -37,6 +20,7 @@ export async function signIn(deps: AppDeps, input: ParsedSignIn): Promise<User> 
     await verifyPassword(input.password, await DUMMY_HASH_PROMISE);
   }
   if (!user || !ok) {
+    await recordFailedSignIn(deps, { userId: user?.id ?? null, email: input.email, method: 'password', origin });
     const message = user && !user.passwordHash
       ? 'This account signs in with Google. Use "Continue with Google", or reset your password to add one.'
       : "That email and password don't match an account.";
@@ -65,6 +49,11 @@ export async function completeOAuthSignIn(deps: AppDeps, profile: OAuthProfile):
       data: { provider: profile.provider, providerUserId: profile.providerUserId, userId: byEmail.id },
     });
     return byEmail;
+  }
+
+  // A new account needs a confirmed address however it is made (ADR 049).
+  if (!profile.emailVerified) {
+    throw new UnauthorizedError('Confirm this email address with Google first.', 'oauth_email_unverified');
   }
 
   return deps.prisma.user.create({

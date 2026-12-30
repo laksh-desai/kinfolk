@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { safeReturnTo } from '../src/modules/auth/authRoutes';
-import { createTestContext, latestMailTo, signUpUser, uniqueEmail, type TestContext } from './testApp';
+import { confirmEmail, createTestContext, latestMailTo, signUpUser, uniqueEmail, type TestContext } from './testApp';
 
 let ctx: TestContext;
 
@@ -31,12 +31,9 @@ describe('email + password', () => {
   it('marks session cookies HttpOnly and SameSite, and never returns tokens in bodies', async () => {
     const client = ctx.client();
     await client.get('/api/auth/csrf');
-    const response = await client.post('/api/auth/signup', {
-      firstName: 'Lena',
-      lastName: 'Ortiz',
-      email: uniqueEmail(),
-      password: 'long enough password',
-    });
+    const email = uniqueEmail();
+    await client.post('/api/auth/signup', { firstName: 'Lena', lastName: 'Ortiz', email, password: 'long enough password' });
+    const response = await confirmEmail(client, email);
     const setCookie = ([] as string[]).concat(response.headers['set-cookie'] ?? []);
     const at = setCookie.find((value) => value.startsWith('kf_at='));
     const rt = setCookie.find((value) => value.startsWith('kf_rt='));

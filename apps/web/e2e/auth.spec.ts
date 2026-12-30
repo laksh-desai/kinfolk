@@ -1,6 +1,13 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible, expectNoHorizontalScroll } from './support/a11y';
-import { waitForMail } from './support/outbox';
+import { waitForCode, waitForMail } from './support/outbox';
+
+/** The step after "Create account": the emailed code. */
+async function confirmEmail(page: Page, email: string): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Confirm your email' })).toBeVisible();
+  await page.getByLabel('Code').fill(await waitForCode(email, /confirmation code/));
+  await page.getByRole('button', { name: 'Confirm and continue' }).click();
+}
 
 const unique = () => `${Date.now()}${Math.floor(Math.random() * 1000)}`;
 
@@ -24,6 +31,9 @@ test('sign up, survive a hard refresh, sign out, and sign back in', async ({ pag
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('a long enough password');
   await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('heading', { name: 'Confirm your email' })).toBeVisible();
+  await expectAccessible(page, 'confirm email');
+  await confirmEmail(page, email);
 
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
@@ -58,6 +68,7 @@ test('forgot password: code by email, refresh mid-flow, new password works', asy
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('the original password');
   await page.getByRole('button', { name: 'Create account' }).click();
+  await confirmEmail(page, email);
   await expect(page.getByRole('heading', { name: 'Welcome, Ravi' })).toBeVisible();
   await page.getByRole('button', { name: /Account menu/ }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
@@ -105,6 +116,7 @@ test('the delete-account dialog fits a 768px window and blocks until the email i
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('a long enough password');
   await page.getByRole('button', { name: 'Create account' }).click();
+  await confirmEmail(page, email);
   await expect(page.getByRole('heading', { name: 'Welcome, Tomás' })).toBeVisible();
   await page.goto('/account');
   await page.getByRole('button', { name: 'Delete account…' }).click();

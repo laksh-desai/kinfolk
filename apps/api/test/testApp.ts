@@ -86,7 +86,7 @@ export async function createTestContext(
     mailer,
     storage,
     storageRoot: path.join(scratch, 'storage'),
-    client: () => new TestClient(app),
+    client: () => new TestClient(app, mailer),
     setNow: (value) => {
       clock = value;
     },
@@ -108,7 +108,10 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export class TestClient {
   readonly jar = new Map<string, StoredCookie>();
 
-  constructor(private readonly app: FastifyInstance) {}
+  constructor(
+    private readonly app: FastifyInstance,
+    readonly mailer: FileMailer,
+  ) {}
 
   private cookieHeader(url: string): string {
     const pathname = url.split('?')[0] ?? url;
@@ -162,6 +165,12 @@ export function uniqueEmail(prefix = 'user'): string {
   return `${prefix}.${Date.now()}.${counter}@example.com`;
 }
 
+/** Enters the code that was emailed to `email`, finishing the sign-up `client` started. */
+export async function confirmEmail(client: TestClient, email: string): Promise<LightMyRequestResponse> {
+  const code = /\b(\d{6})\b/.exec((await latestMailTo(client.mailer, email)).text)?.[1];
+  return client.post('/api/auth/signup/verify', { code });
+}
+
 export async function signUpUser(client: TestClient, overrides: Partial<{ email: string; firstName: string; lastName: string; password: string }> = {}) {
   const body = {
     firstName: 'Asha',
@@ -170,7 +179,9 @@ export async function signUpUser(client: TestClient, overrides: Partial<{ email:
     password: 'long enough password',
     ...overrides,
   };
-  const response = await client.post('/api/auth/signup', body);
+  const started = await client.post('/api/auth/signup', body);
+  if (started.statusCode !== 202) throw new Error(`signup failed: ${started.statusCode} ${started.body}`);
+  const response = await confirmEmail(client, body.email.toLowerCase());
   if (response.statusCode !== 201) throw new Error(`signup failed: ${response.statusCode} ${response.body}`);
   return { ...body, user: (response.json() as { user: { id: string } }).user };
 }

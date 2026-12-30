@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { graphToOps } from '../../../../packages/shared/src/fixtures/fixtureBuilder';
 import { buildLargeTree } from '../../../../packages/shared/src/fixtures/largeTree';
 import { buildSeedTree } from '../../../../packages/shared/src/fixtures/seedTree';
+import { waitForCode } from './outbox';
 
 let namespace = Math.floor(Date.now() / 1000) % 100000;
 
@@ -18,6 +19,11 @@ export async function signUp(page: Page, firstName = 'Ravi'): Promise<string> {
     data: { firstName, lastName: 'Sharma', email, password: 'a long enough password' },
   });
   if (!response.ok()) throw new Error(`signup failed: ${response.status()} ${await response.text()}`);
+  const confirmed = await page.request.post('/api/auth/signup/verify', {
+    headers: { 'x-csrf-token': await csrf(page) },
+    data: { code: await waitForCode(email, /confirmation code/) },
+  });
+  if (!confirmed.ok()) throw new Error(`confirming failed: ${confirmed.status()} ${await confirmed.text()}`);
   return email;
 }
 

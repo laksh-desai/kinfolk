@@ -83,7 +83,7 @@ describe('a deployed instance (ADR 036)', () => {
 
       for (const email of ['invited@ats.com', 'anyone@atswealth.com']) {
         const allowed = await closed.client().post('/api/auth/signup', { email, password: 'a long enough password', firstName: 'A', lastName: 'B' });
-        expect(allowed.statusCode, email).toBe(201);
+        expect(allowed.statusCode, email).toBe(202);
       }
     } finally {
       await closed.close();
@@ -97,6 +97,6 @@ describe('a deployed instance (ADR 036)', () => {
       firstName: 'Open',
       lastName: 'Person',
     });
-    expect(open.statusCode).toBe(201);
+    expect(open.statusCode).toBe(202);
   });
 });

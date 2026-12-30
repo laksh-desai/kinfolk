@@ -16,7 +16,7 @@ const OAUTH_MESSAGES: Record<string, string> = {
   cancelled: 'Google sign-in was cancelled. You can try again or use your email and password.',
   expired: 'That sign-in attempt expired. Please try again.',
   failed: "Google sign-in didn't complete. Please try again.",
-  unverified: 'An account with this email already exists. Sign in with your password first, then you can use Google.',
+  unverified: 'Google hasn’t confirmed this email address yet. Confirm it with Google first, or sign in with your password.',
 };
 
 export function Component() {

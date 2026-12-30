@@ -49,6 +49,10 @@ export const verifyResetCodeSchema = z.object({
 });
 export type VerifyResetCodeInput = z.input<typeof verifyResetCodeSchema>;
 
+/** The same six digits, sent to confirm an address at sign-up. */
+export const verifySignUpCodeSchema = verifyResetCodeSchema;
+export type VerifySignUpCodeInput = z.input<typeof verifySignUpCodeSchema>;
+
 export const resetPasswordSchema = z
   .object({
     password: passwordSchema,

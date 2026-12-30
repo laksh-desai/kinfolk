@@ -7,6 +7,7 @@ export const COOKIE = {
   refresh: 'kf_rt',
   csrf: 'kf_csrf',
   reset: 'kf_reset',
+  signUp: 'kf_signup',
   oauth: 'kf_oauth',
   records: 'kf_records',
 } as const;

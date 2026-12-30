@@ -1175,6 +1175,36 @@ labels in `crypto.ts`. Renaming those would reset preferences or break links alr
 **Consequences.** The web address and the live `MAIL_FROM` value are set outside this
 repository and have to be changed there.
 
+## 049 — Emailed codes at sign-up, and a record of sign-ins
+Date: 2026-12-28
+Status: accepted
+
+**Context.** The owner is presenting the app to a company whose security team will ask two things
+it could not answer: does it check that people own the address they sign up with, and does it
+know who signed in and when? It did neither. `SIGNUP_ALLOWLIST` limited sign-up to a domain, but
+anyone could type a made-up address at that domain. Real client data and staff accounts were live.
+
+**Decision.**
+- *A sign-up waits in its own table.* `PendingSignUp` holds the details until the 6-digit code is
+  entered, and only then is a `User` created. The alternative, a "confirmed" flag on `User`, would
+  have needed a check at every sign-in and a backfill for existing staff, and would have let an
+  unconfirmed account hold someone else's address. Existing accounts are untouched.
+- *The code works like the password reset code:* tied to the browser by an httpOnly cookie, five
+  tries, stored only as an HMAC. It lasts 30 minutes and can be sent five times. The typed name is
+  not in the email, so the form can't carry a stranger's words to someone else's inbox.
+- *Google sign-in creates an account only for an address Google has confirmed.*
+- *`issueSession` writes a `SignInEvent` in the same transaction as the session,* so there is no
+  session without a record. Failed password tries are recorded too. A row holds the address, the
+  method, the time, the IP address and the browser; never the password.
+- *People see their own last ten* on the account page. There is no screen for everybody's, because
+  the app has no administrator role to show it to.
+
+**Consequences.** No email means no new accounts: if the provider is down, sign-up says so and
+creates nothing, while existing accounts sign in as usual. Records are kept with no time limit and
+outlive a deleted account, on purpose. The IP address comes from `X-Forwarded-For`, which a caller
+can forge. Changing the address on an existing account asks for the password but does not yet
+confirm the new address, or check it against `SIGNUP_ALLOWLIST`.
+
 ## 050 — No product name, only Mango Enterprises
 Date: 2026-12-30
 Status: accepted

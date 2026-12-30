@@ -68,6 +68,11 @@ export const routes: RouteObject[] = [
           { path: 'login', handle: handle('Sign in'), lazy: () => import('../features/auth/SignInRoute') },
           { path: 'signup', handle: handle('Create your account'), lazy: () => import('../features/auth/SignUpRoute') },
           {
+            path: 'signup/verify',
+            handle: handle('Confirm your email'),
+            lazy: () => import('../features/auth/ConfirmEmailRoute'),
+          },
+          {
             path: 'forgot-password',
             handle: handle('Reset your password'),
             lazy: () => import('../features/auth/ForgotPasswordRoute'),

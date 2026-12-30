@@ -4,7 +4,7 @@ Milestones are defined in `docs/SPEC.md` §10. Update at every checkpoint.
 
 ## In progress
 
-Nothing is in progress. M16 reworked the printed chart to the owner's review (ADR 047). M15 closed the launch (domain, email, production mode, off-site backup)
+Nothing is in progress. Sign-up now confirms the email address and sign-ins are recorded (ADR 049, 2026-12-28); confirming a changed address, and a view of everyone's sign-ins, are the natural next steps. M16 reworked the printed chart to the owner's review (ADR 047). M15 closed the launch (domain, email, production mode, off-site backup)
 and turned the product towards the people who actually use it: ATS staff (ADR 046). Candidates
 for the next milestone, in the order they would pay off:
 
