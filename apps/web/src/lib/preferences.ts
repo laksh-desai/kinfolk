@@ -24,7 +24,7 @@ function write(key: string, value: string): void {
   }
 }
 
-/** HearthNest is a dark product by default; light and "match this device" are a choice away. */
+/** The app is dark by default; light and "match this device" are a choice away. */
 export const DEFAULT_THEME: ThemePreference = 'dark';
 
 export function getThemePreference(): ThemePreference {

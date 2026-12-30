@@ -96,7 +96,7 @@ export async function reviewRoutes(app: FastifyInstance, opts: { deps: AppDeps; 
       to: input.reviewerEmail,
       subject: `${sender} asked you to review the family tree “${tree.name}”`,
       text: [
-        `${sender} has sent you the family tree “${tree.name}” to review on HearthNest.`,
+        `${sender} has sent you the family tree “${tree.name}” to review.`,
         ...(input.note ? ['', `Their note: ${input.note}`] : []),
         '',
         'Open it here — you can approve it or ask for changes:',

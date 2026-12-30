@@ -1,4 +1,4 @@
-# HearthNest
+# Mango Enterprises family trees
 
 A family-tree builder for financial advisors, trustees, and estate planners, from
 **Mango Enterprises**. A client maps their family — including the extended branches most

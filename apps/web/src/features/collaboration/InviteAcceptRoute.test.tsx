@@ -14,7 +14,7 @@ describe('opening an invitation link (SPEC §5.5)', () => {
       'GET /api/invitations/tok123': () => ({ body: preview }),
     });
     await renderApp('/invite/tok123');
-    expect(await screen.findByRole('heading', { name: 'Asha Rao invited you to HearthNest' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Asha Rao invited you to build your family tree' })).toBeInTheDocument();
     expect(screen.getByText('They’re building the family tree “Sharma family” and added you as Kiran Rao.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/signup?returnTo=%2Finvite%2Ftok123');
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?returnTo=%2Finvite%2Ftok123');

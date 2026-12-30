@@ -8,11 +8,11 @@ test('sign up, survive a hard refresh, sign out, and sign back in', async ({ pag
   const email = `e2e.${unique()}@example.com`;
   await page.goto('/account');
   await expect(page).toHaveURL(/\/login\?returnTo=%2Faccount$/);
-  await expect(page).toHaveTitle('Sign in · HearthNest');
+  await expect(page).toHaveTitle('Sign in · Mango Enterprises');
   await expectAccessible(page, 'sign in');
 
   await page.getByRole('link', { name: 'Create an account' }).click();
-  await expect(page).toHaveTitle('Create your account · HearthNest');
+  await expect(page).toHaveTitle('Create your account · Mango Enterprises');
 
   // An empty submit is never silent.
   await page.getByRole('button', { name: 'Create account' }).click();
@@ -27,7 +27,7 @@ test('sign up, survive a hard refresh, sign out, and sign back in', async ({ pag
 
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
-  await expect(page).toHaveTitle('Account · HearthNest');
+  await expect(page).toHaveTitle('Account · Mango Enterprises');
 
   const cookies = await context.cookies();
   for (const name of ['kf_at', 'kf_rt']) expect(cookies.find((cookie) => cookie.name === name)?.httpOnly).toBe(true);
@@ -108,7 +108,7 @@ test('the delete-account dialog fits a 768px window and blocks until the email i
   await expect(page.getByRole('heading', { name: 'Welcome, Tomás' })).toBeVisible();
   await page.goto('/account');
   await page.getByRole('button', { name: 'Delete account…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Delete your HearthNest account?' });
+  const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
   await expect(dialog).toBeVisible();
   const fits = await dialog.evaluate((element) => {
     const rect = element.getBoundingClientRect();

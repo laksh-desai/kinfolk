@@ -50,7 +50,7 @@ export function resetStage(deps: AppDeps, request: FastifyRequest): ResetStage {
 
 /**
  * Always behaves identically whether or not the email has an account, so the endpoint can't
- * be used to discover who uses HearthNest.
+ * be used to discover who has an account.
  */
 export async function requestPasswordReset(
   deps: AppDeps,
@@ -78,11 +78,11 @@ export async function requestPasswordReset(
     ]);
     await deps.mailer.send({
       to: user.email,
-      subject: `Your HearthNest password reset code: ${code}`,
+      subject: `Your Mango Enterprises password reset code: ${code}`,
       text: [
         `Hello ${user.firstName},`,
         '',
-        `Your code to reset your HearthNest password is ${code}.`,
+        `Your code to reset your Mango Enterprises password is ${code}.`,
         'It expires in 15 minutes. If you did not ask for this, you can ignore this email —',
         'your password has not changed.',
       ].join('\n'),

@@ -1174,3 +1174,17 @@ labels in `crypto.ts`. Renaming those would reset preferences or break links alr
 
 **Consequences.** The web address and the live `MAIL_FROM` value are set outside this
 repository and have to be changed there.
+
+## 050 — No product name, only Mango Enterprises
+Date: 2026-12-30
+Status: accepted
+
+**Context.** The owner dropped the name HearthNest and wanted none in its place: only the Mango
+Enterprises branding. Supersedes the name in ADR 048; its logo, export and internal-name
+decisions stand.
+
+**Decision.** The logo alone heads every page. Where something has to be named (the browser tab,
+the email sender, the source of a GEDCOM or PDF file, an account code's subject line) it is
+"Mango Enterprises". Elsewhere the sentence simply does without a name.
+
+**Consequences.** The live `MAIL_FROM` value is set on the host and has to be changed there.

@@ -23,7 +23,7 @@ export class ApiError extends Error {
 
 export const MESSAGES = {
   offline: "You're offline. Check your internet connection — we'll try again when you're back.",
-  network: "We couldn't reach HearthNest. Check your connection and try again.",
+  network: "We couldn't reach the server. Check your connection and try again.",
   timeout: 'This is taking longer than it should. Check your connection and try again.',
   unauthorized: 'Your session has ended. Please sign in again.',
   server: 'Something went wrong on our side. Please try again.',

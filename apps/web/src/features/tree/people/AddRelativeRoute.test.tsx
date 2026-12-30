@@ -35,7 +35,7 @@ describe('adding relatives (SPEC §4.1, §4.2)', () => {
     const samuel = server.seed.people.samuel;
     const { router } = await renderApp(`/trees/${TREE_ID}/people/${samuel.id}/add/cousin`);
     await screen.findByRole('heading', { name: 'Add a cousin' });
-    await waitFor(() => expect(document.title).toBe('Add cousin · Samuel Osei · Sharma family · HearthNest'));
+    await waitFor(() => expect(document.title).toBe('Add cousin · Samuel Osei · Sharma family · Mango Enterprises'));
     expect(screen.getByText(/To connect them, this also adds an unnamed parent for Samuel, an unnamed parent for that parent and an unnamed sibling for that parent/)).toBeInTheDocument();
     const firstName = screen.getByRole('textbox', { name: 'First name' });
     await waitFor(() => expect(firstName).toHaveFocus());

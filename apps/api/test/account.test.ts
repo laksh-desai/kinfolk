@@ -147,7 +147,7 @@ describe('export and delete', () => {
     const { email } = await signUpUser(client);
     const response = await client.get('/api/account/export');
     expect(response.statusCode).toBe(200);
-    expect(response.headers['content-disposition']).toMatch(/attachment; filename="hearthnest-export-/);
+    expect(response.headers['content-disposition']).toMatch(/attachment; filename="account-export-/);
     expect(response.json().account.email).toBe(email);
   });
 

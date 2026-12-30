@@ -11,7 +11,7 @@ describe('editing a person (SPEC §5.4)', () => {
     const server = mockTreeServer();
     await renderApp(`/trees/${TREE_ID}/people/${server.seed.people.ravi.id}/edit`);
     expect(await screen.findByRole('heading', { level: 2, name: 'Edit Ravi’s details' })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe('Edit Ravi Sharma’s details · Sharma family · HearthNest'));
+    await waitFor(() => expect(document.title).toBe('Edit Ravi Sharma’s details · Sharma family · Mango Enterprises'));
     expect(screen.queryByText(/Add their details|Let’s add/i)).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'First name' })).toHaveValue('Ravi');
     expect(screen.getByRole('textbox', { name: 'Year' })).toHaveValue('1988');

@@ -1,4 +1,4 @@
-# Pre-production preview of HearthNest, for ATS to look at while it is being built.
+# Pre-production preview of the family tree app, for ATS to look at while it is being built.
 #
 # Render reads this file when you create a Blueprint from the repository, and makes both the
 # web service and the database. The live service (kinfolk-rc34.onrender.com) was made by hand
@@ -56,7 +56,7 @@ services:
       - key: SMTP_URL
         sync: false
       - key: MAIL_FROM
-        value: HearthNest <no-reply@ats.myloving.family>
+        value: Mango Enterprises <no-reply@ats.myloving.family>
       # The nightly backup's key to the upload disk (ADR 045): dashboard only.
       - key: BACKUP_TOKEN
         sync: false
