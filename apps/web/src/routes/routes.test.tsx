@@ -44,7 +44,7 @@ describe('guards', () => {
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.search).toBe('?returnTo=%2Faccount');
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe('Sign in · HearthNest'));
+    await waitFor(() => expect(document.title).toBe('Sign in · Mango Enterprises'));
   });
 
   it('sends a signed-in user away from the sign-in page without showing the form', async () => {
@@ -62,7 +62,7 @@ describe('guards', () => {
     });
     await renderApp('/account');
     expect(await screen.findByRole('heading', { level: 1, name: 'Account' })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe('Account · HearthNest'));
+    await waitFor(() => expect(document.title).toBe('Account · Mango Enterprises'));
   });
 
   it('shows a helpful not-found page with a way home for an unknown URL', async () => {

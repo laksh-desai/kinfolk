@@ -131,32 +131,16 @@
 }
 
 /*
- * The Mango Enterprises logos, in their own colours. The full logo has a second file with pale
- * lettering for the dark theme, since its dark green name would vanish on navy.
+ * The Mango Enterprises logo, in its own colours. It has a second file with pale lettering for
+ * the dark theme, since its dark green name would vanish on navy.
  */
-@layer components {
-  /* In a layer, so `hidden` and `sm:hidden` can still choose between the two. */
-  .brand-mark,
-  .brand-lockup {
-    display: inline-block;
-  }
-}
-
-.brand-mark,
 .brand-lockup {
+  display: inline-block;
+  aspect-ratio: 281 / 104;
+  background-image: url('/brand/mango-logo.svg');
   background-repeat: no-repeat;
   background-position: center;
   background-size: contain;
-}
-
-.brand-mark {
-  aspect-ratio: 1;
-  background-image: url('/brand/mango-mark.svg');
-}
-
-.brand-lockup {
-  aspect-ratio: 281 / 104;
-  background-image: url('/brand/mango-logo.svg');
 }
 
 :root[data-theme='dark'] .brand-lockup {

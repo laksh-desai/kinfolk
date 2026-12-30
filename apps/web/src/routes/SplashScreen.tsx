@@ -5,7 +5,7 @@
 export function SplashScreen() {
   return (
     <div role="status" aria-busy="true" className="flex min-h-screen items-center justify-center bg-ground">
-      <span className="sr-only">Opening HearthNest</span>
+      <span className="sr-only">Opening the app</span>
       <svg aria-hidden="true" viewBox="0 0 32 32" className="size-12 animate-pulse text-accent">
         <rect width="32" height="32" rx="7" fill="currentColor" />
         <path

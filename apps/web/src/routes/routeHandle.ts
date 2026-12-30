@@ -4,7 +4,7 @@ type AnyMatch = UIMatch<unknown, unknown>;
 
 export interface RouteHandle {
   /**
-   * Every route declares a title; the document title is "<title> · HearthNest". A function title
+   * Every route declares a title; the document title is "<title> · Mango Enterprises". A function title
    * receives its own match and all current matches, so a child route can use a parent's data.
    */
   title: string | ((match: AnyMatch, matches: AnyMatch[]) => string);
@@ -21,8 +21,8 @@ export function titleForMatches(matches: AnyMatch[]): string {
       } catch {
         text = '';
       }
-      return text ? `${text} · HearthNest` : 'HearthNest';
+      return text ? `${text} · Mango Enterprises` : 'Mango Enterprises';
     }
   }
-  return 'HearthNest';
+  return 'Mango Enterprises';
 }

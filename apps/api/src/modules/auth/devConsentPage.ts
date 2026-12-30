@@ -28,7 +28,7 @@ export function renderDevConsentPage(input: ConsentPageInput): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Development Google sign-in · HearthNest</title>
+<title>Development Google sign-in</title>
 <style>
   body { font: 16px/1.5 system-ui, sans-serif; background: #f6f2ea; color: #1f2a2e; margin: 0; padding: 2rem 1rem; }
   main { max-width: 26rem; margin: 0 auto; background: #fffdf9; border: 1px solid #d6cdbd; border-radius: 12px; padding: 1.5rem; }

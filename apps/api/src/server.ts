@@ -26,7 +26,7 @@ try {
 if (env.NODE_ENV === 'production' && env.ALLOW_DEV_ADAPTERS) {
   const lines = [
     '',
-    '  ⚠  HearthNest is running as a PREVIEW deployment (ALLOW_DEV_ADAPTERS=true).',
+    '  ⚠  This is running as a PREVIEW deployment (ALLOW_DEV_ADAPTERS=true).',
     ...devAdaptersInUse(env).map((service) => `     · ${service}`),
     '     Do not put real client data in it.',
     '',
