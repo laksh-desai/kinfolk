@@ -4,18 +4,18 @@ import { Button } from '../../components/Button';
 import { FormAlert } from '../../components/FormAlert';
 import { PasswordField } from '../../components/PasswordField';
 import { TextField } from '../../components/TextField';
-import { queryClient } from '../../lib/queryClient';
 import { useForm } from '../../lib/useForm';
 import { safeReturnTo } from '../../routes/guards';
 import { AuthLayout } from './AuthLayout';
 import { authApi } from './authApi';
 import { GoogleButton } from './GoogleButton';
-import { sessionQuery } from './sessionQuery';
 
 export function Component() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const returnTo = safeReturnTo(params.get('returnTo'));
+
+  const expired = params.get('expired') === '1' ? 'That code has expired. Fill in your details again to get a new one.' : null;
 
   const form = useForm({
     schema: signUpSchema,
@@ -23,9 +23,8 @@ export function Component() {
     labels: { firstName: 'First name', lastName: 'Last name', email: 'Email', password: 'Password' },
     idPrefix: 'sign-up',
     onSubmit: async (values) => {
-      const { user } = await authApi.signUp(values);
-      queryClient.setQueryData(sessionQuery.queryKey, user);
-      navigate(returnTo, { replace: true });
+      await authApi.signUp(values);
+      navigate(returnTo === '/' ? '/signup/verify' : `/signup/verify?${new URLSearchParams({ returnTo })}`);
     },
   });
 
@@ -46,7 +45,7 @@ export function Component() {
       }
     >
       <div className="flex flex-col gap-5">
-        <FormAlert message={form.formError} alertRef={form.formErrorRef} />
+        <FormAlert message={form.formError ?? expired} alertRef={form.formErrorRef} />
         <GoogleButton returnTo={returnTo} />
         <form noValidate onSubmit={form.handleSubmit} className="flex flex-col gap-5">
           <div className="grid gap-5 sm:grid-cols-2">
@@ -61,7 +60,7 @@ export function Component() {
             autoComplete="new-password"
             required
           />
-          <Button type="submit" variant="primary" pending={form.submitting} pendingLabel="Creating your account…" className="w-full">
+          <Button type="submit" variant="primary" pending={form.submitting} pendingLabel="Sending your code…" className="w-full">
             Create account
           </Button>
         </form>

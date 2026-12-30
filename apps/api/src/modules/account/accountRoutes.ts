@@ -5,6 +5,7 @@ import {
   updateProfileSchema,
   uploadTargetRequestSchema,
   type DeletionSummaryDto,
+  type SignInHistoryDto,
 } from '@kinfolk/shared/schemas/account';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
@@ -108,6 +109,25 @@ export async function accountRoutes(app: FastifyInstance, opts: { deps: AppDeps;
   app.get('/api/account/deletion-summary', async (request): Promise<DeletionSummaryDto> => {
     const { user } = requireAuth(request);
     return deletionSummary(deps, user);
+  });
+
+  app.get('/api/account/sign-ins', async (request): Promise<SignInHistoryDto> => {
+    const { user } = requireAuth(request);
+    const events = await deps.prisma.signInEvent.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+    return {
+      signIns: events.map((event) => ({
+        id: event.id,
+        method: event.method,
+        succeeded: event.succeeded,
+        ip: event.ip,
+        userAgent: event.userAgent,
+        createdAt: event.createdAt.toISOString(),
+      })),
+    };
   });
 
   app.get('/api/account/export', async (request, reply) => {

@@ -1,4 +1,4 @@
-import type { User } from '@prisma/client';
+import type { SignInMethod, User } from '@prisma/client';
 import type { UserDto } from '@kinfolk/shared/schemas/auth';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
@@ -6,6 +6,7 @@ import { COOKIE, clearSessionCookies, setSessionCookies } from '../../lib/cookie
 import { deriveKey, randomToken, safeEqual, sha256, signToken, verifyToken } from '../../lib/crypto';
 import type { AppDeps } from '../../lib/deps';
 import { UnauthorizedError } from '../../lib/errors';
+import { signInEventData, type SignInOrigin } from './signInEvents';
 
 const ROTATION_GRACE_MS = 30_000;
 
@@ -44,22 +45,36 @@ function mintAccessToken(deps: AppDeps, userId: string, sessionId: string): stri
   });
 }
 
-/** The single place a signed-in session is created — password, reset, Google, and dev sign-in all call this. */
-export async function issueSession(deps: AppDeps, reply: FastifyReply, userId: string): Promise<void> {
+/**
+ * The single place a signed-in session is created — sign-up, password, reset, Google, and dev
+ * sign-in all call this — so it is also where a sign-in is recorded: no session without a record.
+ */
+export async function issueSession(
+  deps: AppDeps,
+  reply: FastifyReply,
+  user: Pick<User, 'id' | 'email'>,
+  method: SignInMethod,
+  origin: SignInOrigin,
+): Promise<void> {
   const sessionId = randomUUID();
   const secret = randomToken(32);
   const now = deps.now();
-  await deps.prisma.session.create({
-    data: {
-      id: sessionId,
-      userId,
-      refreshTokenHash: sha256(secret),
-      expiresAt: new Date(now.getTime() + deps.env.REFRESH_TOKEN_TTL),
-      lastUsedAt: now,
-    },
-  });
+  await deps.prisma.$transaction([
+    deps.prisma.session.create({
+      data: {
+        id: sessionId,
+        userId: user.id,
+        refreshTokenHash: sha256(secret),
+        expiresAt: new Date(now.getTime() + deps.env.REFRESH_TOKEN_TTL),
+        lastUsedAt: now,
+      },
+    }),
+    deps.prisma.signInEvent.create({
+      data: signInEventData({ userId: user.id, email: user.email, method, succeeded: true, origin, at: now }),
+    }),
+  ]);
   setSessionCookies(reply, deps.env, {
-    access: mintAccessToken(deps, userId, sessionId),
+    access: mintAccessToken(deps, user.id, sessionId),
     refresh: `${sessionId}.${secret}`,
   });
 }

@@ -6,6 +6,7 @@ import type {
   SignUpInput,
   UserDto,
   VerifyResetCodeInput,
+  VerifySignUpCodeInput,
 } from '@kinfolk/shared/schemas/auth';
 import { api } from '../../lib/api';
 
@@ -13,7 +14,11 @@ export type ResetStage = 'none' | 'pending' | 'verified';
 
 export const authApi = {
   signIn: (input: SignInInput) => api<{ user: UserDto }>('/api/auth/login', { method: 'POST', body: input }),
-  signUp: (input: SignUpInput) => api<{ user: UserDto }>('/api/auth/signup', { method: 'POST', body: input }),
+  signUp: (input: SignUpInput) => api<{ stage: 'pending' }>('/api/auth/signup', { method: 'POST', body: input }),
+  signUpStatus: () => api<{ stage: 'none' } | { stage: 'pending'; email: string }>('/api/auth/signup/status'),
+  resendSignUpCode: () => api<{ stage: 'pending' }>('/api/auth/signup/resend', { method: 'POST' }),
+  confirmSignUp: (input: VerifySignUpCodeInput) =>
+    api<{ user: UserDto }>('/api/auth/signup/verify', { method: 'POST', body: input }),
   signOut: () => api<undefined>('/api/auth/logout', { method: 'POST' }),
   providers: () => api<AuthProvidersDto>('/api/auth/providers'),
   resetStatus: () => api<{ stage: ResetStage }>('/api/auth/password/status'),

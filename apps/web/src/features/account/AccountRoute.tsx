@@ -3,6 +3,7 @@ import { AvatarSection } from './AvatarSection';
 import { DeleteAccountSection } from './DeleteAccountSection';
 import { PasswordSection } from './PasswordSection';
 import { ProfileSection } from './ProfileSection';
+import { SignInsSection } from './SignInsSection';
 
 export function Component() {
   return (
@@ -13,6 +14,7 @@ export function Component() {
         <AvatarSection />
         <ProfileSection />
         <PasswordSection />
+        <SignInsSection />
         <AppearanceSection />
         <DeleteAccountSection />
       </div>

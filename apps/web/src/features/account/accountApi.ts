@@ -1,6 +1,7 @@
 import type {
   ChangePasswordInput,
   DeletionSummaryDto,
+  SignInHistoryDto,
   UpdateProfileInput,
   UploadTargetDto,
 } from '@kinfolk/shared/schemas/account';
@@ -12,6 +13,7 @@ export const accountApi = {
   changePassword: (input: ChangePasswordInput) =>
     api<{ user: UserDto }>('/api/account/password', { method: 'POST', body: input }),
   deletionSummary: () => api<DeletionSummaryDto>('/api/account/deletion-summary'),
+  signIns: () => api<SignInHistoryDto>('/api/account/sign-ins'),
   deleteAccount: (confirmEmail: string) => api<undefined>('/api/account', { method: 'DELETE', body: { confirmEmail } }),
   removeAvatar: () => api<{ user: UserDto }>('/api/account/avatar', { method: 'DELETE' }),
   uploadAvatar: async (file: File) => {

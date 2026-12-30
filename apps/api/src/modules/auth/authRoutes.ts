@@ -3,6 +3,7 @@ import {
   resetPasswordSchema,
   signInSchema,
   signUpSchema,
+  verifySignUpCodeSchema,
   verifyResetCodeSchema,
   type AuthProvidersDto,
 } from '@kinfolk/shared/schemas/auth';
@@ -13,7 +14,7 @@ import type { AppDeps } from '../../lib/deps';
 import { AppError, ForbiddenError, UnauthorizedError } from '../../lib/errors';
 import { parseInput } from '../../lib/validate';
 import { requireAuth } from './authenticate';
-import { completeOAuthSignIn, signIn, signUp } from './authService';
+import { completeOAuthSignIn, signIn } from './authService';
 import { DevOAuthProvider } from './oauth/devOAuthProvider';
 import {
   completePasswordReset,
@@ -21,6 +22,8 @@ import {
   resetStage,
   verifyResetCode,
 } from './passwordResetService';
+import { signInOrigin } from './signInEvents';
+import { confirmSignUp, resendSignUpCode, signUpStatus, startSignUp } from './signUpService';
 import { endSession, issueSession, refreshSession, toUserDto } from './sessionService';
 import { renderDevConsentPage } from './devConsentPage';
 
@@ -68,15 +71,29 @@ export async function authRoutes(
   app.post('/api/auth/signup', limited, async (request, reply) => {
     const input = parseInput(signUpSchema, request.body);
     assertMayRegister(deps.env.SIGNUP_ALLOWLIST, input.email);
-    const user = await signUp(deps, input);
-    await issueSession(deps, reply, user.id);
+    await startSignUp(deps, request, reply, input);
+    return reply.code(202).send({ stage: 'pending' });
+  });
+
+  app.get('/api/auth/signup/status', async (request) => signUpStatus(deps, request));
+
+  app.post('/api/auth/signup/resend', limited, async (request, reply) => {
+    await resendSignUpCode(deps, request, reply);
+    return reply.code(202).send({ stage: 'pending' });
+  });
+
+  app.post('/api/auth/signup/verify', limited, async (request, reply) => {
+    const { code } = parseInput(verifySignUpCodeSchema, request.body);
+    const user = await confirmSignUp(deps, request, reply, code);
+    await issueSession(deps, reply, user, 'sign_up', signInOrigin(request));
     return reply.code(201).send({ user: toUserDto(user) });
   });
 
   app.post('/api/auth/login', limited, async (request, reply) => {
     const input = parseInput(signInSchema, request.body);
-    const user = await signIn(deps, input);
-    await issueSession(deps, reply, user.id);
+    const origin = signInOrigin(request);
+    const user = await signIn(deps, input, origin);
+    await issueSession(deps, reply, user, 'password', origin);
     return { user: toUserDto(user) };
   });
 
@@ -147,7 +164,7 @@ export async function authRoutes(
       try {
         const profile = await deps.oauth.exchangeCode(query.code, redirectUri);
         const user = await completeOAuthSignIn(deps, profile);
-        await issueSession(deps, reply, user.id);
+        await issueSession(deps, reply, user, 'google', signInOrigin(request));
       } catch (error) {
         if (error instanceof UnauthorizedError && error.code === 'oauth_email_unverified') {
           return reply.redirect(loginUrl('unverified'));

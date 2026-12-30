@@ -86,6 +86,46 @@ model PasswordReset {
   @@index([userId])
 }
 
+/// A sign-up waiting for its emailed code. The User row is only created once the code is entered,
+/// so an address nobody has confirmed never owns, joins, or blocks anything (ADR 049).
+model PendingSignUp {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String
+  firstName    String
+  lastName     String
+  passwordHash String
+  codeHash     String
+  attempts     Int      @default(0)
+  sendCount    Int      @default(1)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+enum SignInMethod {
+  password
+  google
+  password_reset
+  sign_up
+}
+
+/// Who signed in, or tried to, and when (ADR 049). Rows are only ever added.
+model SignInEvent {
+  id        String       @id @default(uuid()) @db.Uuid
+  /// Null when the address has no account. Not a foreign key: the record outlives the account.
+  userId    String?      @db.Uuid
+  email     String
+  method    SignInMethod
+  succeeded Boolean
+  ip        String?
+  userAgent String?
+  createdAt DateTime     @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
 // ---------------------------------------------------------------------------
 // Family graph (SPEC §3). Children always hang off a Union.
 // ---------------------------------------------------------------------------

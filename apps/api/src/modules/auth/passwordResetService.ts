@@ -4,6 +4,7 @@ import { COOKIE, baseCookie } from '../../lib/cookies';
 import { deriveKey, hashPassword, randomOtp, safeEqual, signToken, verifyToken } from '../../lib/crypto';
 import type { AppDeps } from '../../lib/deps';
 import { ValidationError } from '../../lib/errors';
+import { signInOrigin } from './signInEvents';
 import { issueSession, revokeAllSessions } from './sessionService';
 
 const CODE_TTL_MS = 15 * 60_000;
@@ -133,11 +134,11 @@ export async function completePasswordReset(
   if (!reset || reset.consumedAt || !reset.verifiedAt) throw new ValidationError(expired, { password: expired });
 
   const now = deps.now();
-  await deps.prisma.$transaction([
+  const [user] = await deps.prisma.$transaction([
     deps.prisma.user.update({ where: { id: reset.userId }, data: { passwordHash: await hashPassword(password) } }),
     deps.prisma.passwordReset.update({ where: { id: reset.id }, data: { consumedAt: now } }),
   ]);
   await revokeAllSessions(deps, reset.userId);
   reply.clearCookie(COOKIE.reset, { ...baseCookie(deps.env), sameSite: 'strict', path: '/api/auth/password' });
-  await issueSession(deps, reply, reset.userId);
+  await issueSession(deps, reply, user, 'password_reset', signInOrigin(request));
 }

@@ -12,6 +12,11 @@ interface StoredMail {
   sentAt: string;
 }
 
+/** The six digits in the newest matching email. */
+export async function waitForCode(to: string, match: RegExp): Promise<string> {
+  return /\b(\d{6})\b/.exec((await waitForMail(to, match)).text)?.[1] ?? '';
+}
+
 export async function waitForMail(to: string, match: RegExp, timeoutMs = 15_000): Promise<StoredMail> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
